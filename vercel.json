@@ -1,7 +1,5 @@
 {
-  "framework": "nextjs",
   "buildCommand": "npm run setup:mediapipe && npm run build",
-  "outputDirectory": "out",
   "headers": [
     {
       "source": "/models/(.*)",

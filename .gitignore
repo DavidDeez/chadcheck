@@ -5,4 +5,5 @@ public/models/
 public/mediapipe/
 .DS_Store
 *.log
+*.tsbuildinfo
 .env*.local
