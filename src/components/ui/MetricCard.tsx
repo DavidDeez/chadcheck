@@ -1,0 +1,121 @@
+"use client";
+
+import React, { useState } from "react";
+import { ChevronDown, ChevronUp, Info } from "lucide-react";
+import { MetricDetail } from "@/types";
+import { ConfidenceBadge, SourceBadge } from "./Badge";
+
+const ACCENT_BY_CATEGORY = {
+  facial: { bar: "#4285F4", soft: "#E8F0FE", text: "#1A73E8" },
+  physique: { bar: "#34A853", soft: "#E6F4EA", text: "#1E8E3E" },
+  posture: { bar: "#F97316", soft: "#FEF3E6", text: "#D95D0B" },
+  overall: { bar: "#8E24AA", soft: "#F3E8FD", text: "#8E24AA" },
+};
+
+interface MetricCardProps {
+  metric: MetricDetail;
+  defaultShowMethod?: boolean;
+}
+
+export function MetricCard({
+  metric,
+  defaultShowMethod = false,
+}: MetricCardProps) {
+  const [expanded, setExpanded] = useState(defaultShowMethod);
+  const accent = ACCENT_BY_CATEGORY[metric.category];
+
+  return (
+    <div className="fit-card fit-card-interactive p-5 flex flex-col justify-between gap-3">
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-[#202124] leading-snug">
+              {metric.label}
+            </h3>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <SourceBadge source={metric.source} />
+              <ConfidenceBadge
+                level={metric.confidence}
+                score={metric.confidenceScore}
+              />
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-xl font-bold text-[#202124] tracking-tight">
+              {metric.displayValue}
+            </div>
+            <div
+              className="text-xs font-semibold mt-0.5 tabular-nums"
+              style={{ color: accent.text }}
+            >
+              Index {metric.normalizedScore.toFixed(2)}/100
+            </div>
+          </div>
+        </div>
+
+        {/* Visual proportion gauge */}
+        <div className="mt-4">
+          <div className="flex items-center justify-between text-[11px] text-[#70757A] mb-1.5">
+            <span>Measured Position</span>
+            <span>Ref: {metric.referenceRange}</span>
+          </div>
+          <div className="relative h-2.5 w-full rounded-full bg-[#F1F3F4] overflow-hidden">
+            {/* Soft reference zone highlight */}
+            <div
+              className="absolute inset-y-0 left-[28%] right-[28%] rounded-full opacity-55"
+              style={{ backgroundColor: accent.soft }}
+            />
+            <div
+              className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
+              style={{
+                width: `${Math.max(8, Math.min(100, metric.gaugePosition))}%`,
+                backgroundColor: accent.bar,
+              }}
+            />
+          </div>
+        </div>
+
+        {metric.subValues && metric.subValues.length > 0 && (
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {metric.subValues.map((sv) => (
+              <div
+                key={sv.label}
+                className="rounded-xl bg-[#F8FAFC] border border-[#E8EAED] px-2.5 py-1.5 text-center"
+              >
+                <div className="text-[11px] text-[#70757A]">{sv.label}</div>
+                <div className="text-xs font-semibold text-[#202124]">
+                  {sv.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <p className="text-xs text-[#5F6368] leading-relaxed mt-3">
+          {metric.explanation}
+        </p>
+      </div>
+
+      <div className="pt-2 border-t border-[#F1F3F4]">
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5F6368] hover:text-[#202124] transition-colors cursor-pointer"
+        >
+          <Info className="w-3.5 h-3.5" />
+          <span>Reference methodology</span>
+          {expanded ? (
+            <ChevronUp className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" />
+          )}
+        </button>
+        {expanded && (
+          <div className="mt-2 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#5F6368] leading-relaxed border border-[#E8EAED]">
+            {metric.methodology}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
