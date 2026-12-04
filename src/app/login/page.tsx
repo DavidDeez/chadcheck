@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,15 +9,13 @@ import {
   EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
-  UserCheck,
 } from "lucide-react";
 import { JawlineLogo } from "@/components/ui/JawlineLogo";
 import { useApp } from "@/context/AppContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { logIn, continueAsGuest } = useApp();
+  const { hydrated, session, logIn } = useApp();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,13 +24,31 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const navigateAfterAuth = () => {
+    const saved =
+      typeof window !== "undefined"
+        ? window.sessionStorage.getItem("chadcheck_redirect_after_auth")
+        : null;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("chadcheck_redirect_after_auth");
+    }
+    router.replace(saved && saved !== "/login" && saved !== "/signup" ? saved : "/");
+  };
+
+  useEffect(() => {
+    if (hydrated && session) {
+      navigateAfterAuth();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, session]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
       await logIn({ email, password, remember });
-      router.push("/");
+      navigateAfterAuth();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not sign in. Please retry."
@@ -40,11 +56,6 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleGuest = async () => {
-    await continueAsGuest();
-    router.push("/");
   };
 
   return (
@@ -144,42 +155,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-[#E8EAED]" />
-            <span className="shrink mx-3 text-[11px] font-medium text-[#70757A]">
-              OR
-            </span>
-            <div className="flex-grow border-t border-[#E8EAED]" />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGuest}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full bg-[#F8FAFC] hover:bg-[#F1F3F4] border border-[#DADCE0] text-xs sm:text-sm font-semibold text-[#3C4043] transition-colors cursor-pointer"
-          >
-            <UserCheck className="w-4 h-4 text-[#34A853]" />
-            Continue as Local Guest
-          </button>
-
-          <p className="text-center text-xs text-[#5F6368]">
+          <p className="text-center text-xs text-[#5F6368] pt-1">
             Don&apos;t have an account yet?{" "}
             <Link
               href="/signup"
               className="font-bold text-[#1A73E8] hover:underline"
             >
-              Create Account
+              Sign Up
             </Link>
           </p>
-        </div>
-
-        {/* Local Privacy Notice */}
-        <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-white/80 border border-[#E8EAED] text-[11px] text-[#5F6368]">
-          <ShieldCheck className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
-          <span>
-            <strong>Zero-Cloud Local Auth:</strong> Credentials are salted and
-            SHA-256 hashed directly in your browser. Your scans and biometrics
-            never leave your device.
-          </span>
         </div>
       </div>
     </div>

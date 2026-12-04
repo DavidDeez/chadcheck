@@ -53,7 +53,7 @@ export function TierScale({ summary, compact = false }: TierScaleProps) {
       </div>
 
       {/* 10 Visual Segment Blocks */}
-      <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-1.5">
         {summary.segments.map((seg) => {
           const isCurrent = hasScore && seg.index === summary.tierIndex;
           const isPotential =

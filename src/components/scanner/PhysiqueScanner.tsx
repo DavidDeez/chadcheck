@@ -12,7 +12,6 @@ import {
   Minimize2,
   RefreshCw,
   RotateCcw,
-  ShieldCheck,
   Timer,
   Upload,
   VideoOff,
@@ -926,17 +925,6 @@ export function PhysiqueScanner() {
               Camera pose tracking produces visual proportion & posture estimates
               only. ChadCheck never claims to measure body-fat %, muscle mass, or
               tape circumferences from ordinary webcam photos.
-            </p>
-          </div>
-
-          <div className="fit-card p-5 space-y-2 bg-[#F8FAFC]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#137333]">
-              <ShieldCheck className="w-4 h-4" />
-              100% On-Device Processing
-            </div>
-            <p className="text-xs text-[#5F6368] leading-relaxed">
-              Skeleton tracking runs locally via MediaPipe WASM. Camera frames never
-              leave your device.
             </p>
           </div>
         </div>

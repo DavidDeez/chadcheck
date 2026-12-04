@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,7 +10,6 @@ import {
   Lock,
   Mail,
   Ruler,
-  ShieldCheck,
   User,
 } from "lucide-react";
 import { JawlineLogo } from "@/components/ui/JawlineLogo";
@@ -18,7 +17,7 @@ import { useApp } from "@/context/AppContext";
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { signUp } = useApp();
+  const { hydrated, session, signUp } = useApp();
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,6 +29,24 @@ export default function SignUpPage() {
   const [weightKg, setWeightKg] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const navigateAfterAuth = () => {
+    const saved =
+      typeof window !== "undefined"
+        ? window.sessionStorage.getItem("chadcheck_redirect_after_auth")
+        : null;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("chadcheck_redirect_after_auth");
+    }
+    router.replace(saved && saved !== "/login" && saved !== "/signup" ? saved : "/");
+  };
+
+  useEffect(() => {
+    if (hydrated && session) {
+      navigateAfterAuth();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, session]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +89,7 @@ export default function SignUpPage() {
             ? weightNum
             : undefined,
       });
-      router.push("/");
+      navigateAfterAuth();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not create account."
@@ -202,7 +219,7 @@ export default function SignUpPage() {
                 <Ruler className="w-3.5 h-3.5" />
                 Biometric Reference (Manual Entry)
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#3C4043] mb-1">
                     Age *
@@ -268,15 +285,6 @@ export default function SignUpPage() {
               Log In
             </Link>
           </p>
-        </div>
-
-        <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-white/80 border border-[#E8EAED] text-[11px] text-[#5F6368]">
-          <ShieldCheck className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
-          <span>
-            <strong>Privacy-First On-Device Account:</strong> Stored locally in
-            your browser with salted SHA-256 hashing. Zero external servers or
-            paid APIs required.
-          </span>
         </div>
       </div>
     </div>

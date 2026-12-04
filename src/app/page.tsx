@@ -165,7 +165,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white border border-[#E8EAED]">
               <ProgressRing
                 value={completionPct}

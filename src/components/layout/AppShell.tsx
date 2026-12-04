@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -14,7 +14,6 @@ import {
   Menu,
   ScanFace,
   Settings,
-  ShieldCheck,
   TrendingUp,
   User,
   UserPlus,
@@ -125,21 +124,46 @@ function isActiveRoute(pathname: string, href: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  const { session, profile, overallSummary, logOut } = useApp();
+  const { hydrated, session, profile, overallSummary, logOut } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const cleanPath = pathname.replace(/\/$/, "") || "/";
   const isAuthPage = cleanPath === "/login" || cleanPath === "/signup";
+
+  // Enforce auth-first flow: redirect unauthenticated visitors to /login
+  // while preserving their target URL so reloading any page while signed in keeps them there.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!session && !isAuthPage) {
+      if (typeof window !== "undefined") {
+        const currentTarget = `${window.location.pathname}${window.location.search}`;
+        if (currentTarget && currentTarget !== "/login" && currentTarget !== "/signup") {
+          window.sessionStorage.setItem("chadcheck_redirect_after_auth", currentTarget);
+        }
+      }
+      router.replace("/login");
+    }
+  }, [hydrated, session, isAuthPage, router]);
 
   // Standalone full-screen layout for Login and Sign Up pages
   if (isAuthPage) {
     return <>{children}</>;
   }
 
+  // Wait for local session hydration before rendering protected pages (prevents flicker & preserves current route on reload)
+  if (!hydrated || !session) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center gap-4 p-6">
+        <JawlineLogo size={54} className="shadow-md rounded-[18px]" />
+        <div className="w-7 h-7 rounded-full border-3 border-[#E8F0FE] border-t-[#4285F4] animate-spin" />
+      </div>
+    );
+  }
+
   const handleSignOut = () => {
     logOut();
     setMobileMenuOpen(false);
-    router.push("/login");
+    router.replace("/login");
   };
 
   return (
@@ -252,11 +276,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           )}
-
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#E6F4EA]/70 text-[#137333] text-[11px] font-medium">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>100% On-Device Processing</span>
-          </div>
         </div>
       </aside>
 
@@ -348,10 +367,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 </div>
               )}
-              <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-[#137333]">
-                <ShieldCheck className="w-4 h-4" />
-                <span>All camera processing runs strictly on your device</span>
-              </div>
             </div>
           </div>
         </div>

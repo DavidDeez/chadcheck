@@ -49,7 +49,7 @@ export function exportReportAsPDF(params: {
     : "Local Guest Profile";
   doc.text(userMeta, margin + 18, y + 32);
   doc.text(
-    `Generated ${new Date().toLocaleDateString()} · 100% Local On-Device Analysis`,
+    `Generated ${new Date().toLocaleDateString()} · ChadCheck Report`,
     margin + 18,
     y + 47
   );

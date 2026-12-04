@@ -587,7 +587,7 @@ export function FacialScanner() {
         </div>
 
         {/* 7-Angle Step Chips */}
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 mt-4">
           {FACIAL_ANGLE_SPECS.map((step, idx) => {
             const done = Boolean(capturedAngles[step.id]);
             const active = status === "scanning" && idx === currentStepIdx;
