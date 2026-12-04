@@ -74,6 +74,10 @@ alter table public.facial_scans enable row level security;
 alter table public.physique_scans enable row level security;
 alter table public.manual_measurements enable row level security;
 
+-- Grant authenticated role table access (enforced by RLS policies below)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.facial_scans, public.physique_scans, public.manual_measurements to authenticated;
+
 -- RLS Policies: profiles
 drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile" on public.profiles for select using (auth.uid() = id);
