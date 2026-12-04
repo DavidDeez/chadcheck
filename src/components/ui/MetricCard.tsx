@@ -91,7 +91,7 @@ export function MetricCard({
           </div>
         )}
 
-        <p className="text-xs text-[#5F6368] leading-relaxed mt-3">
+        <p className="text-xs text-[#5F6368] leading-relaxed mt-3 text-justify">
           {metric.explanation}
         </p>
       </div>
@@ -111,7 +111,7 @@ export function MetricCard({
           )}
         </button>
         {expanded && (
-          <div className="mt-2 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#5F6368] leading-relaxed border border-[#E8EAED]">
+          <div className="mt-2 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#5F6368] leading-relaxed border border-[#E8EAED] text-justify">
             {metric.methodology}
           </div>
         )}

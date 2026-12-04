@@ -267,7 +267,7 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                <p className="text-sm text-[#5F6368] leading-relaxed">
+                <p className="text-sm text-[#5F6368] leading-relaxed text-justify">
                   {overallSummary.hasFacial || overallSummary.hasPhysique
                     ? overallSummary.tierDescription
                     : "Complete a guided Facial Scan or Upper-Body Physique Scan to compute your 2-decimal rating, 10-segment tier, and mathematical potential."}
@@ -329,7 +329,7 @@ export default function DashboardPage() {
                       <TrendingUp className="w-4 h-4" />
                       Mathematical Potential Projection (What You Can Become)
                     </div>
-                    <p className="text-xs text-[#5F6368] mt-0.5">
+                    <p className="text-xs text-[#5F6368] mt-0.5 text-justify">
                       Calculated by modeling realistic non-surgical modifiability across posture, V-taper physique, grooming, and soft-tissue framing.
                     </p>
                   </div>
@@ -368,7 +368,7 @@ export default function DashboardPage() {
                             +{drv.estimatedGainPts.toFixed(2)} pts
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#5F6368] mt-1 leading-snug">
+                        <p className="text-[11px] text-[#5F6368] mt-1 leading-snug text-justify">
                           {drv.actionSummary}
                         </p>
                       </div>
@@ -378,7 +378,7 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <p className="text-[11px] text-[#70757A]">
+            <p className="text-[11px] text-[#70757A] text-justify">
               Scores and 10-segment tiers are subjective, configurable entertainment metrics —
               never clinical or scientific human classifications.
             </p>
@@ -754,7 +754,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <p className="text-xs text-[#3C4043] leading-relaxed bg-[#F8FAFC] p-3.5 rounded-2xl border border-[#E8EAED]">
+            <p className="text-xs text-[#3C4043] leading-relaxed bg-[#F8FAFC] p-3.5 rounded-2xl border border-[#E8EAED] text-justify">
               {insights.summary}
             </p>
 
@@ -767,7 +767,7 @@ export default function DashboardPage() {
                 {insights.positiveObservations.map((obs, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2 text-xs text-[#3C4043] leading-relaxed"
+                    className="flex items-start gap-2 text-xs text-[#3C4043] leading-relaxed text-justify"
                   >
                     <CheckCircle2 className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
                     <span>{obs}</span>
@@ -786,7 +786,7 @@ export default function DashboardPage() {
                   {insights.areasOfImprovement.map((item, idx) => (
                     <li
                       key={idx}
-                      className="text-xs text-[#3C4043] leading-relaxed pl-3 border-l-2 border-[#FBBC04]"
+                      className="text-xs text-[#3C4043] leading-relaxed pl-3 border-l-2 border-[#FBBC04] text-justify"
                     >
                       {item}
                     </li>
@@ -805,7 +805,7 @@ export default function DashboardPage() {
                   (tip, idx) => (
                     <li
                       key={idx}
-                      className="text-xs text-[#5F6368] leading-relaxed bg-[#F8FAFC] px-3 py-2 rounded-xl"
+                      className="text-xs text-[#5F6368] leading-relaxed bg-[#F8FAFC] px-3 py-2 rounded-xl text-justify"
                     >
                       {tip}
                     </li>

@@ -921,7 +921,7 @@ export function PhysiqueScanner() {
             <div className="text-xs font-bold text-[#B06000]">
               Honest Computer-Vision Scope
             </div>
-            <p className="text-xs text-[#5F6368] leading-relaxed">
+            <p className="text-xs text-[#5F6368] leading-relaxed text-justify">
               Camera pose tracking produces visual proportion & posture estimates
               only. ChadCheck never claims to measure body-fat %, muscle mass, or
               tape circumferences from ordinary webcam photos.

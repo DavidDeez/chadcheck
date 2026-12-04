@@ -292,7 +292,7 @@ export default function ProfilePage() {
               </h2>
               <SourceBadge source="calculated_ratio" />
             </div>
-            <p className="text-xs text-[#5F6368]">
+            <p className="text-xs text-[#5F6368] text-justify">
               Exact mathematical ratios derived solely from your manually entered
               height and tape measurements (zero guesswork).
             </p>

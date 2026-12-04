@@ -137,7 +137,7 @@ export default function FacialAnalysisPage() {
               </span>
             </div>
 
-            <p className="text-sm text-[#5F6368] leading-relaxed">
+            <p className="text-sm text-[#5F6368] leading-relaxed text-justify">
               {facialSummary.tierDescription} Click the liquid orb or toggle pill to preview your mathematically projected facial ceiling (+{facialSummary.potentialGain.toFixed(2)} pts via framing, grooming, and soft-tissue definition).
             </p>
           </div>
@@ -239,7 +239,7 @@ export default function FacialAnalysisPage() {
       </section>
 
       {/* Subjective Disclaimer */}
-      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#E8F0FE]/60 border border-[#D2E3FC] text-xs text-[#1967D2]">
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#E8F0FE]/60 border border-[#D2E3FC] text-xs text-[#1967D2] text-justify">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <span>
           <strong>Scientific Grounding & Transparency:</strong> Facial ratios below

@@ -363,7 +363,7 @@ export default function SettingsPage() {
           </div>
         )}
 
-        <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5 text-[11px] text-[#5F6368] leading-relaxed">
+        <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5 text-[11px] text-[#5F6368] leading-relaxed text-justify">
           <strong>Local Setup Tip:</strong> To allow your browser to talk to local
           Ollama, start Ollama with{" "}
           <code className="px-1.5 py-0.5 rounded bg-white border border-[#E8EAED] text-[#202124]">

@@ -232,7 +232,7 @@ export default function FullRatingPage() {
               )}
             </div>
 
-            <p className="text-sm text-[#5F6368] leading-relaxed">
+            <p className="text-sm text-[#5F6368] leading-relaxed text-justify">
               {overallSummary.tierDescription}
             </p>
 
@@ -500,7 +500,7 @@ export default function FullRatingPage() {
                 <div className="text-[11px] text-[#70757A] mt-0.5">
                   Modifiability elasticity: {drv.modifiabilityPct}%
                 </div>
-                <p className="text-xs text-[#5F6368] mt-1 leading-relaxed">
+                <p className="text-xs text-[#5F6368] mt-1 leading-relaxed text-justify">
                   {drv.actionSummary}
                 </p>
               </div>

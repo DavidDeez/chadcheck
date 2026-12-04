@@ -871,7 +871,7 @@ export function FacialScanner() {
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-[#70757A] leading-relaxed">
+            <p className="text-[11px] text-[#70757A] leading-relaxed text-justify">
               Blurry, dim, overexposed, or shaky frames are automatically rejected.
               Each angle evaluates {FRAMES_PER_ANGLE} valid frames and retains the highest-scoring
               landmark geometry.
@@ -883,7 +883,7 @@ export function FacialScanner() {
               <ShieldCheck className="w-4 h-4" />
               Zero-Upload Local Privacy
             </div>
-            <p className="text-xs text-[#5F6368] leading-relaxed">
+            <p className="text-xs text-[#5F6368] leading-relaxed text-justify">
               Video frames are processed strictly inside browser memory. By default,
               only geometric metrics are saved — raw photos are discarded immediately
               after extraction.

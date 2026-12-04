@@ -148,7 +148,7 @@ export default function FullReportPage() {
                     Potential: {overallSummary.potentialTier} ({overallSummary.potentialScore.toFixed(2)}/100 · +{overallSummary.potentialGain.toFixed(2)})
                   </div>
                 </div>
-                <p className="text-sm text-[#3C4043] leading-relaxed">
+                <p className="text-sm text-[#3C4043] leading-relaxed text-justify">
                   {overallSummary.tierDescription}
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
@@ -223,12 +223,12 @@ export default function FullReportPage() {
               </button>
             </div>
 
-            <p className="text-sm text-[#3C4043] leading-relaxed bg-[#F8FAFC] p-4 rounded-2xl border border-[#E8EAED]">
+            <p className="text-sm text-[#3C4043] leading-relaxed bg-[#F8FAFC] p-4 rounded-2xl border border-[#E8EAED] text-justify">
               {insights.summary}
             </p>
 
             {insights.progressSummary && (
-              <div className="p-3.5 rounded-2xl bg-[#E8F0FE]/70 text-xs font-medium text-[#1967D2]">
+              <div className="p-3.5 rounded-2xl bg-[#E8F0FE]/70 text-xs font-medium text-[#1967D2] text-justify">
                 <strong>Comparison vs Previous Scan:</strong> {insights.progressSummary}
               </div>
             )}
@@ -240,7 +240,7 @@ export default function FullReportPage() {
                 </h3>
                 <ul className="space-y-1.5">
                   {insights.positiveObservations.map((t, i) => (
-                    <li key={i} className="flex items-start gap-2 text-xs text-[#3C4043]">
+                    <li key={i} className="flex items-start gap-2 text-xs text-[#3C4043] text-justify">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#34A853] shrink-0 mt-0.5" />
                       <span>{t}</span>
                     </li>
@@ -256,7 +256,7 @@ export default function FullReportPage() {
                     ...insights.groomingAndStyleTips.slice(0, 2),
                     ...insights.physiqueAndPosturePlan.slice(0, 2),
                   ].map((t, i) => (
-                    <li key={i} className="text-xs text-[#5F6368] leading-relaxed">
+                    <li key={i} className="text-xs text-[#5F6368] leading-relaxed text-justify">
                       • {t}
                     </li>
                   ))}

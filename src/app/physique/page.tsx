@@ -140,7 +140,7 @@ export default function PhysiqueAnalysisPage() {
               </span>
             </div>
 
-            <p className="text-sm text-[#5F6368] leading-relaxed">
+            <p className="text-sm text-[#5F6368] leading-relaxed text-justify">
               {physiqueSummary.tierDescription} Upper-body conditioning, V-taper development, and cervical posture carry high modifiability (+{physiqueSummary.potentialGain.toFixed(2)} pts realistic upside). Click the liquid orb to preview your potential ceiling.
             </p>
           </div>
@@ -227,7 +227,7 @@ export default function PhysiqueAnalysisPage() {
       </section>
 
       {/* Explicit Visual-Estimate vs Physical Measurement Disclaimer */}
-      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#FEF7E0]/80 border border-[#FEEFC3] text-xs text-[#8D4E00]">
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#FEF7E0]/80 border border-[#FEEFC3] text-xs text-[#8D4E00] text-justify">
         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
         <span>
           <strong>Visual Estimates vs Physical Measurements:</strong> Camera-derived
