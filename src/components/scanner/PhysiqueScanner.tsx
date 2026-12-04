@@ -7,13 +7,14 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
-  Cpu,
+  ImagePlus,
   Maximize2,
   Minimize2,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Timer,
-  Upload,
+  Trash2,
   VideoOff,
 } from "lucide-react";
 import {
@@ -43,24 +44,21 @@ interface PhysiqueAngleSpec {
 const PHYSIQUE_STEPS: PhysiqueAngleSpec[] = [
   {
     id: "front",
-    label: "Front-Facing Relaxed Posture",
+    label: "Front View",
     shortLabel: "Front",
-    instruction:
-      "Step back ~1.8–2.5m so shoulders, arms, and hips are fully visible. Stand relaxed facing forward.",
+    instruction: "Stand relaxed ~2m back facing the camera.",
   },
   {
     id: "side",
-    label: "Side-Facing Posture",
+    label: "Side View",
     shortLabel: "Side",
-    instruction:
-      "Turn 90° sideways in your natural relaxed stance so ear, shoulder, and hip stack cleanly.",
+    instruction: "Turn 90° sideways in your natural standing posture.",
   },
   {
     id: "back",
-    label: "Back-Facing Posture",
+    label: "Back View",
     shortLabel: "Back",
-    instruction:
-      "Turn away from the camera with relaxed arms at your sides to verify upper-back and shoulder symmetry.",
+    instruction: "Turn your back squarely to the camera.",
   },
 ];
 
@@ -73,7 +71,7 @@ interface BufferedPose {
 
 export function PhysiqueScanner() {
   const router = useRouter();
-  const { profile, settings, addPhysiqueScan } = useApp();
+  const { profile, addPhysiqueScan } = useApp();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -82,13 +80,13 @@ export function PhysiqueScanner() {
   const prevLandmarksRef = useRef<NormalizedLandmark[] | null>(null);
   const bufferRef = useRef<BufferedPose[]>([]);
   const lastSampleTsRef = useRef<number>(0);
+  const latestLivePoseRef = useRef<BufferedPose | null>(null);
 
+  const [inputMode, setInputMode] = useState<"live" | "photos">("live");
   const [status, setStatus] = useState<
     "idle" | "loading_model" | "requesting_camera" | "scanning" | "completed" | "error"
   >("idle");
-  const [statusMsg, setStatusMsg] = useState(
-    "Ready to start guided 3-angle upper-body & posture scan."
-  );
+  const [statusMsg, setStatusMsg] = useState("Ready to scan");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [delegateUsed, setDelegateUsed] = useState<"GPU" | "CPU">("GPU");
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
@@ -99,21 +97,27 @@ export function PhysiqueScanner() {
     Partial<Record<PhysiqueCaptureAngle, CapturedPhysiqueAngle>>
   >({});
 
-  // Countdown timer so user has time to step back cleanly between poses
+  const [slotPreviews, setSlotPreviews] = useState<
+    Partial<Record<PhysiqueCaptureAngle, string>>
+  >({});
+  const [processingSlot, setProcessingSlot] =
+    useState<PhysiqueCaptureAngle | null>(null);
+
   const [countdown, setCountdown] = useState<number>(0);
   const countdownRef = useRef<number>(0);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [poseDetected, setPoseDetected] = useState(false);
-  const [liveHint, setLiveHint] = useState("Step back so shoulders & hips fit in frame");
+  const [liveHint, setLiveHint] = useState("Step back so shoulders & hips fit");
   const [liveWarnings, setLiveWarnings] = useState<string[]>([]);
   const [captureProgress, setCaptureProgress] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const stepIdxRef = useRef(0);
-  const capturedRef = useRef<Partial<Record<PhysiqueCaptureAngle, CapturedPhysiqueAngle>>>({});
+  const capturedRef = useRef<
+    Partial<Record<PhysiqueCaptureAngle, CapturedPhysiqueAngle>>
+  >({});
   const mirrorRef = useRef(true);
-  const storeThumbRef = useRef(settings.privacy.storeScanThumbnails);
 
   useEffect(() => {
     stepIdxRef.current = currentStepIdx;
@@ -126,10 +130,6 @@ export function PhysiqueScanner() {
   useEffect(() => {
     mirrorRef.current = facingMode === "user";
   }, [facingMode]);
-
-  useEffect(() => {
-    storeThumbRef.current = settings.privacy.storeScanThumbnails;
-  }, [settings.privacy.storeScanThumbnails]);
 
   const clearCountdown = useCallback(() => {
     if (countdownTimerRef.current) {
@@ -182,10 +182,11 @@ export function PhysiqueScanner() {
     ) => {
       stopCamera();
       setSaving(true);
+      setErrorMsg(null);
       try {
         const activeProfile = profile ?? {
           id: "primary_local_user",
-          displayName: "Local User",
+          displayName: "User",
           age: 25,
           heightCm: 178,
           createdAt: new Date().toISOString(),
@@ -212,7 +213,9 @@ export function PhysiqueScanner() {
           heightCmAtScan: activeProfile.heightCm,
           anglesCaptured: list.map((a) => a.angle),
           angleDetails: finalAngles,
-          completenessPct: Math.round((list.length / PHYSIQUE_STEPS.length) * 100),
+          completenessPct: Math.round(
+            (list.length / PHYSIQUE_STEPS.length) * 100
+          ),
           averageQuality: avgQ,
           averageLighting: avgLight,
           metrics: analysis.metrics,
@@ -226,9 +229,7 @@ export function PhysiqueScanner() {
         router.push("/physique");
       } catch (err) {
         setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Could not compute upper-body physique metrics."
+          err instanceof Error ? err.message : "Could not analyze body views."
         );
         setStatus("error");
       } finally {
@@ -238,15 +239,39 @@ export function PhysiqueScanner() {
     [addPhysiqueScan, profile, router, stopCamera]
   );
 
+  const commitManualLiveSnap = () => {
+    const pose = latestLivePoseRef.current;
+    if (!pose) return;
+    const spec = PHYSIQUE_STEPS[stepIdxRef.current];
+    const captured: CapturedPhysiqueAngle = {
+      angle: spec.id,
+      capturedAt: new Date().toISOString(),
+      framesEvaluated: 1,
+      bestFrameQuality: pose.quality,
+      landmarks: pose.landmarks,
+    };
+    const nextAngles = { ...capturedRef.current, [spec.id]: captured };
+    capturedRef.current = nextAngles;
+    setCapturedAngles(nextAngles);
+    bufferRef.current = [];
+    setCaptureProgress(0);
+
+    const nextIdx = stepIdxRef.current + 1;
+    if (nextIdx >= PHYSIQUE_STEPS.length) {
+      finalizeScan(nextAngles, delegateUsed);
+    } else {
+      stepIdxRef.current = nextIdx;
+      setCurrentStepIdx(nextIdx);
+      triggerStepCountdown(4);
+    }
+  };
+
   const evaluateUpperBodyVisibility = (
     lms: NormalizedLandmark[],
     angle: PhysiqueCaptureAngle
   ): { ok: boolean; framingScore: number; warnings: string[] } => {
     const warnings: string[] = [];
-    const req =
-      angle === "side"
-        ? [11, 12, 23, 24]
-        : [11, 12, 13, 14, 23, 24];
+    const req = angle === "side" ? [11, 12, 23, 24] : [11, 12, 13, 14, 23, 24];
 
     let visibleCount = 0;
     let outOfBounds = false;
@@ -261,15 +286,14 @@ export function PhysiqueScanner() {
 
     let score = 100;
     if (visibleCount < req.length - (angle === "side" ? 2 : 0)) {
-      warnings.push("Ensure both shoulders, arms, and hips are visible inside the box");
+      warnings.push("Keep shoulders, arms, and hips visible");
       score -= 45;
     }
     if (outOfBounds) {
-      warnings.push("Step back slightly so your torso stays inside the dashed guide");
+      warnings.push("Step back slightly");
       score -= 30;
     }
 
-    // Check torso orientation hint for side vs front/back
     const shWidth = Math.abs(lms[11].x - lms[12].x);
     const torsoH = Math.max(
       0.01,
@@ -278,13 +302,11 @@ export function PhysiqueScanner() {
     const widthRatio = shWidth / torsoH;
 
     if (angle === "side" && widthRatio > 0.58) {
-      warnings.push("Turn 90° sideways so your shoulder profile faces the camera");
+      warnings.push("Turn 90° sideways");
       score -= 35;
     } else if (angle !== "side" && widthRatio < 0.34) {
       warnings.push(
-        angle === "front"
-          ? "Square your shoulders directly toward the camera"
-          : "Turn your back squarely toward the camera"
+        angle === "front" ? "Face squarely forward" : "Face squarely away"
       );
       score -= 30;
     }
@@ -306,21 +328,21 @@ export function PhysiqueScanner() {
       stepIdxRef.current = 0;
       bufferRef.current = [];
       prevLandmarksRef.current = null;
+      latestLivePoseRef.current = null;
       setCaptureProgress(0);
 
       try {
         setStatus("loading_model");
-        const { landmarker, delegate } = await getPoseLandmarker((msg) =>
-          setStatusMsg(msg)
-        );
+        setStatusMsg("Preparing scanner...");
+        const { landmarker, delegate } = await getPoseLandmarker();
         setDelegateUsed(delegate);
 
         setStatus("requesting_camera");
-        setStatusMsg("Requesting camera permission...");
+        setStatusMsg("Requesting camera access...");
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           throw new Error(
-            "Camera API is unavailable here. You can upload a local upper-body photo below instead."
+            "Camera unavailable. Switch to Capture / Upload Views."
           );
         }
 
@@ -335,12 +357,12 @@ export function PhysiqueScanner() {
         streamRef.current = stream;
 
         const video = videoRef.current;
-        if (!video) throw new Error("Video element unmounted.");
+        if (!video) throw new Error("Camera view unavailable.");
         video.srcObject = stream;
         await video.play();
 
         setStatus("scanning");
-        setStatusMsg("Live MediaPipe Pose Landmarker active");
+        setStatusMsg("Scanner active");
         triggerStepCountdown(4);
 
         let lastUiUpdate = 0;
@@ -352,7 +374,10 @@ export function PhysiqueScanner() {
           if (!vid || !canvas || !streamRef.current) return;
 
           if (vid.readyState >= 2 && vid.videoWidth > 0) {
-            if (canvas.width !== vid.videoWidth || canvas.height !== vid.videoHeight) {
+            if (
+              canvas.width !== vid.videoWidth ||
+              canvas.height !== vid.videoHeight
+            ) {
               canvas.width = vid.videoWidth;
               canvas.height = vid.videoHeight;
             }
@@ -369,6 +394,7 @@ export function PhysiqueScanner() {
 
               if (!rawLms || rawLms.length < 25) {
                 prevLandmarksRef.current = null;
+                latestLivePoseRef.current = null;
                 bufferRef.current = [];
                 if (ctx) {
                   drawPoseScanOverlay(ctx, canvas.width, canvas.height, null, {
@@ -381,8 +407,8 @@ export function PhysiqueScanner() {
                   lastUiUpdate = now;
                   setPoseDetected(false);
                   setCaptureProgress(0);
-                  setLiveHint("Step back into frame so your upper body is detected");
-                  setLiveWarnings(["Upper-body landmarks not visible"]);
+                  setLiveHint("Step back into frame");
+                  setLiveWarnings(["Upper body not visible"]);
                 }
               } else {
                 const vis = evaluateUpperBodyVisibility(rawLms, spec.id);
@@ -401,6 +427,14 @@ export function PhysiqueScanner() {
                   vis.warnings
                 );
 
+                const cleanLms = rawLms.map((p) => ({
+                  x: p.x,
+                  y: p.y,
+                  z: p.z,
+                  visibility: p.visibility,
+                }));
+                latestLivePoseRef.current = { landmarks: cleanLms, quality };
+
                 const readyToSample =
                   countdownRef.current <= 0 &&
                   vis.ok &&
@@ -410,20 +444,15 @@ export function PhysiqueScanner() {
 
                 if (readyToSample && now - lastSampleTsRef.current >= 160) {
                   lastSampleTsRef.current = now;
-                  bufferRef.current.push({
-                    landmarks: rawLms.map((p) => ({
-                      x: p.x,
-                      y: p.y,
-                      z: p.z,
-                      visibility: p.visibility,
-                    })),
-                    quality,
-                  });
+                  bufferRef.current.push({ landmarks: cleanLms, quality });
                 } else if (!vis.ok) {
                   bufferRef.current = [];
                 }
 
-                const prog = Math.min(1, bufferRef.current.length / FRAMES_PER_POSE);
+                const prog = Math.min(
+                  1,
+                  bufferRef.current.length / FRAMES_PER_POSE
+                );
 
                 if (ctx) {
                   drawPoseScanOverlay(ctx, canvas.width, canvas.height, rawLms, {
@@ -435,7 +464,8 @@ export function PhysiqueScanner() {
 
                 if (bufferRef.current.length >= FRAMES_PER_POSE) {
                   const best = [...bufferRef.current].sort(
-                    (a, b) => b.quality.overallQuality - a.quality.overallQuality
+                    (a, b) =>
+                      b.quality.overallQuality - a.quality.overallQuality
                   )[0];
 
                   const captured: CapturedPhysiqueAngle = {
@@ -472,9 +502,9 @@ export function PhysiqueScanner() {
                   setCaptureProgress(prog);
                   setLiveWarnings(quality.warnings);
                   if (countdownRef.current > 0) {
-                    setLiveHint(`Get into ${spec.label} (${countdownRef.current}s)...`);
+                    setLiveHint(`Get ready (${countdownRef.current}s)...`);
                   } else if (readyToSample) {
-                    setLiveHint("Holding steady — capturing skeleton landmarks...");
+                    setLiveHint("Hold steady...");
                   } else {
                     setLiveHint(quality.warnings[0] ?? spec.instruction);
                   }
@@ -491,9 +521,9 @@ export function PhysiqueScanner() {
         const message =
           err instanceof Error
             ? err.name === "NotAllowedError"
-              ? "Camera permission denied. Enable camera access in your browser settings and retry."
+              ? "Camera permission denied. Allow access or use Capture / Upload Views."
               : err.message
-            : "Failed to initialize physique scanner.";
+            : "Could not start camera.";
         setErrorMsg(message);
         setStatus("error");
       }
@@ -502,26 +532,26 @@ export function PhysiqueScanner() {
   );
 
   /**
-   * Real local photo fallback using MediaPipe PoseLandmarker on a front upper-body photo.
+   * Multi-view photo capture/upload handler for Front, Side, and Back body views.
    */
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePosePhotoUpload = async (
+    angle: PhysiqueCaptureAngle,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setStatus("loading_model");
-    setStatusMsg("Loading MediaPipe Pose Landmarker to analyze local photo...");
+    setProcessingSlot(angle);
 
     try {
-      const { landmarker, delegate } = await getPoseLandmarker((msg) =>
-        setStatusMsg(msg)
-      );
+      const { landmarker, delegate } = await getPoseLandmarker();
       setDelegateUsed(delegate);
 
       const url = URL.createObjectURL(file);
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Could not load selected image."));
+        img.onerror = () => reject(new Error("Could not load image."));
         img.src = url;
       });
 
@@ -531,15 +561,15 @@ export function PhysiqueScanner() {
       off.width = Math.round(img.width * scale);
       off.height = Math.round(img.height * scale);
       const ctx = off.getContext("2d");
-      if (!ctx) throw new Error("Canvas context unavailable.");
+      if (!ctx) throw new Error("Canvas unavailable.");
       ctx.drawImage(img, 0, 0, off.width, off.height);
-      URL.revokeObjectURL(url);
 
       const result = landmarker.detectForVideo(off, performance.now());
       const rawLms = result.landmarks?.[0] as NormalizedLandmark[] | undefined;
       if (!rawLms || rawLms.length < 25) {
+        URL.revokeObjectURL(url);
         throw new Error(
-          "No upper-body pose landmarks detected. Ensure head, shoulders, arms, and hips are visible."
+          `Upper body not detected in ${angle} photo. Ensure shoulders, arms, and hips are visible.`
         );
       }
 
@@ -552,29 +582,41 @@ export function PhysiqueScanner() {
         warnings: [],
       };
 
-      await finalizeScan(
-        {
-          front: {
-            angle: "front",
-            capturedAt: new Date().toISOString(),
-            framesEvaluated: 1,
-            bestFrameQuality: quality,
-            landmarks: rawLms.map((p) => ({
-              x: p.x,
-              y: p.y,
-              z: p.z,
-              visibility: p.visibility,
-            })),
-          },
-        },
-        delegate
-      );
+      const captured: CapturedPhysiqueAngle = {
+        angle,
+        capturedAt: new Date().toISOString(),
+        framesEvaluated: 1,
+        bestFrameQuality: quality,
+        landmarks: rawLms.map((p) => ({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          visibility: p.visibility,
+        })),
+      };
+
+      setCapturedAngles((prev) => ({ ...prev, [angle]: captured }));
+      setSlotPreviews((prev) => ({ ...prev, [angle]: url }));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Photo analysis failed.");
-      setStatus("error");
+      setErrorMsg(err instanceof Error ? err.message : "Could not process photo.");
     } finally {
+      setProcessingSlot(null);
       e.target.value = "";
     }
+  };
+
+  const removeSlot = (angle: PhysiqueCaptureAngle) => {
+    setCapturedAngles((prev) => {
+      const next = { ...prev };
+      delete next[angle];
+      return next;
+    });
+    setSlotPreviews((prev) => {
+      if (prev[angle]) URL.revokeObjectURL(prev[angle]!);
+      const next = { ...prev };
+      delete next[angle];
+      return next;
+    });
   };
 
   const currentSpec = PHYSIQUE_STEPS[currentStepIdx] ?? PHYSIQUE_STEPS[0];
@@ -588,7 +630,7 @@ export function PhysiqueScanner() {
           : "space-y-5"
       }
     >
-      {/* Header & Step Progress */}
+      {/* Header & Mode Switcher */}
       <div
         className={`rounded-3xl p-4 sm:p-5 border ${
           isFullscreen
@@ -598,110 +640,235 @@ export function PhysiqueScanner() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E6F4EA] text-[#137333]">
-                <Activity className="w-3.5 h-3.5" />
-                MediaPipe 33-Joint Pose Landmarker
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F4] text-[#5F6368]">
-                <Cpu className="w-3 h-3" />
-                {delegateUsed} Inference
-              </span>
-            </div>
             <h2
-              className={`text-base sm:text-lg font-bold mt-1.5 ${
+              className={`text-base sm:text-lg font-bold ${
                 isFullscreen ? "text-white" : "text-[#202124]"
               }`}
             >
-              {status === "scanning"
-                ? `Step ${currentStepIdx + 1} of ${PHYSIQUE_STEPS.length}: ${currentSpec.label}`
-                : "Guided 3-Angle Upper-Body & Posture Scan"}
+              {inputMode === "photos"
+                ? `Multi-Angle Body Photos (${capturedCount}/3)`
+                : status === "scanning"
+                  ? `Step ${currentStepIdx + 1}/3 · ${currentSpec.label}`
+                  : "3-Angle Physique & Posture Scan"}
             </h2>
-            <p
-              className={`text-xs mt-0.5 ${
-                isFullscreen ? "text-slate-300" : "text-[#5F6368]"
-              }`}
-            >
-              {status === "scanning" ? currentSpec.instruction : statusMsg}
-            </p>
-          </div>
-
-          {status === "scanning" && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => triggerStepCountdown(5)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FEF3E6] text-[#D95D0B] hover:bg-[#FDE6CC] cursor-pointer"
-              >
-                <Timer className="w-3.5 h-3.5" />
-                +5s Timer
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = facingMode === "user" ? "environment" : "user";
-                  setFacingMode(next);
-                  startScan(next);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Flip
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsFullscreen((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-3.5 h-3.5" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 mt-4">
-          {PHYSIQUE_STEPS.map((step, idx) => {
-            const done = Boolean(capturedAngles[step.id]);
-            const active = status === "scanning" && idx === currentStepIdx;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                disabled={status !== "scanning"}
-                onClick={() => {
-                  bufferRef.current = [];
-                  setCurrentStepIdx(idx);
-                  triggerStepCountdown(4);
-                }}
-                className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:cursor-default ${
-                  done
-                    ? "bg-[#E6F4EA] border-[#CEEAD6] text-[#137333]"
-                    : active
-                      ? "bg-[#34A853] border-[#34A853] text-white shadow-xs"
-                      : isFullscreen
-                        ? "bg-slate-800 border-slate-700 text-slate-400"
-                        : "bg-[#F8FAFC] border-[#E8EAED] text-[#70757A]"
+            {status === "scanning" && inputMode === "live" && (
+              <p
+                className={`text-xs mt-0.5 ${
+                  isFullscreen ? "text-slate-300" : "text-[#5F6368]"
                 }`}
               >
-                <div className="flex items-center justify-center gap-1.5">
-                  {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                  <span>
-                    {idx + 1}. {step.shortLabel}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                {currentSpec.instruction}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {status !== "scanning" && (
+              <div className="inline-flex p-0.5 rounded-full bg-[#F1F3F4] border border-[#E8EAED] text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInputMode("live")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-all ${
+                    inputMode === "live"
+                      ? "bg-[#34A853] text-white shadow-2xs"
+                      : "text-[#5F6368]"
+                  }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  Live Scan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCamera();
+                    setStatus("idle");
+                    setInputMode("photos");
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-all ${
+                    inputMode === "photos"
+                      ? "bg-[#34A853] text-white shadow-2xs"
+                      : "text-[#5F6368]"
+                  }`}
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  Capture / Upload Views
+                </button>
+              </div>
+            )}
+
+            {status === "scanning" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => triggerStepCountdown(5)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FEF3E6] text-[#D95D0B] hover:bg-[#FDE6CC] cursor-pointer"
+                >
+                  <Timer className="w-3.5 h-3.5" />
+                  +5s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = facingMode === "user" ? "environment" : "user";
+                    setFacingMode(next);
+                    startScan(next);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Flip
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </>
+            )}
+          </div>
         </div>
+
+        {inputMode === "live" && (
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            {PHYSIQUE_STEPS.map((step, idx) => {
+              const done = Boolean(capturedAngles[step.id]);
+              const active = status === "scanning" && idx === currentStepIdx;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  disabled={status !== "scanning"}
+                  onClick={() => {
+                    bufferRef.current = [];
+                    setCurrentStepIdx(idx);
+                    triggerStepCountdown(4);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:cursor-default ${
+                    done
+                      ? "bg-[#E6F4EA] border-[#CEEAD6] text-[#137333]"
+                      : active
+                        ? "bg-[#34A853] border-[#34A853] text-white shadow-xs"
+                        : isFullscreen
+                          ? "bg-slate-800 border-slate-700 text-slate-400"
+                          : "bg-[#F8FAFC] border-[#E8EAED] text-[#70757A]"
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-1.5">
+                    {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{step.shortLabel}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Camera & Info Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8">
+      {errorMsg && inputMode === "photos" && (
+        <div className="p-3.5 rounded-2xl bg-[#FCE8E6] border border-[#FAD2CF] text-xs font-semibold text-[#C5221F]">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* MODE 1: Multi-View Photo Capture / Upload */}
+      {inputMode === "photos" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {PHYSIQUE_STEPS.map((spec) => {
+              const captured = capturedAngles[spec.id];
+              const preview = slotPreviews[spec.id];
+              const busy = processingSlot === spec.id;
+              return (
+                <div
+                  key={spec.id}
+                  className={`fit-card p-4 flex flex-col justify-between gap-3 ${
+                    captured ? "border-[#34A853] bg-[#F4FBF6]/50" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#202124]">
+                      {spec.label}
+                    </span>
+                    {captured ? (
+                      <button
+                        type="button"
+                        onClick={() => removeSlot(spec.id)}
+                        className="p-1 text-[#70757A] hover:text-[#EA4335] cursor-pointer"
+                        aria-label={`Remove ${spec.label}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#F8FAFC] border border-dashed border-[#DADCE0] flex items-center justify-center">
+                    {busy ? (
+                      <div className="w-8 h-8 rounded-full border-3 border-[#E6F4EA] border-t-[#34A853] animate-spin" />
+                    ) : preview ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={preview}
+                          alt={spec.label}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-[#34A853] text-white flex items-center justify-center shadow-sm">
+                          <CheckCircle2 className="w-4 h-4" />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-center p-4 text-[#70757A]">
+                        <ImagePlus className="w-7 h-7 mx-auto mb-1.5 opacity-70" />
+                        <span className="text-xs font-medium block">
+                          {spec.label}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#E6F4EA] hover:bg-[#CEEAD6] text-[#137333] text-xs font-semibold cursor-pointer transition-colors">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{captured ? "Retake / Replace" : "Take / Upload"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handlePosePhotoUpload(spec.id, e)}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 fit-card p-4">
+            <span className="text-xs text-[#5F6368]">
+              {capturedCount > 0
+                ? `${capturedCount} of 3 body views ready.`
+                : "Capture or upload Front, Side, and Back views."}
+            </span>
+            <button
+              type="button"
+              disabled={capturedCount === 0 || saving}
+              onClick={() => finalizeScan(capturedAngles, delegateUsed)}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              {saving
+                ? "Analyzing..."
+                : `Analyze ${capturedCount || 1} Body View${capturedCount === 1 ? "" : "s"}`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* MODE 2: Live Guided Camera Scan */
+        <div className="max-w-3xl mx-auto w-full">
           <div className="relative rounded-3xl overflow-hidden bg-[#111827] border border-[#E8EAED] aspect-[3/4] sm:aspect-[4/3] w-full shadow-md">
             <video
               ref={videoRef}
@@ -729,12 +896,12 @@ export function PhysiqueScanner() {
                     }`}
                   >
                     <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                    {poseDetected ? "Skeleton Tracked" : "Step Back Into View"}
+                    {poseDetected ? "Body Locked" : "Step Back"}
                   </div>
 
                   {profile?.heightCm && (
                     <div className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900/75 text-white backdrop-blur-md">
-                      Ref Height: {profile.heightCm} cm
+                      {profile.heightCm} cm
                     </div>
                   )}
                 </div>
@@ -744,9 +911,6 @@ export function PhysiqueScanner() {
                     <div className="w-24 h-24 rounded-full bg-slate-900/75 backdrop-blur-md text-white flex flex-col items-center justify-center border-4 border-[#34A853]">
                       <span className="text-4xl font-extrabold leading-none">
                         {countdown}
-                      </span>
-                      <span className="text-[10px] uppercase tracking-wider mt-1">
-                        Position
                       </span>
                     </div>
                   </div>
@@ -774,14 +938,13 @@ export function PhysiqueScanner() {
             {status !== "scanning" && (
               <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F8FAFC] to-[#ECFDF3]">
                 {status === "error" ? (
-                  <div className="max-w-md space-y-4">
+                  <div className="max-w-sm space-y-4">
                     <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCE8E6] text-[#EA4335] flex items-center justify-center">
                       <VideoOff className="w-7 h-7" />
                     </div>
-                    <h3 className="text-base font-bold text-[#202124]">
-                      Scanner Unavailable
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#5F6368]">{errorMsg}</p>
+                    <p className="text-xs sm:text-sm text-[#5F6368]">
+                      {errorMsg}
+                    </p>
                     <div className="flex flex-wrap items-center justify-center gap-2.5">
                       <button
                         type="button"
@@ -790,61 +953,49 @@ export function PhysiqueScanner() {
                       >
                         Retry Camera
                       </button>
-                      <label className="px-5 py-2.5 rounded-full bg-white border border-[#DADCE0] text-[#202124] text-sm font-semibold cursor-pointer inline-flex items-center gap-2">
-                        <Upload className="w-4 h-4 text-[#34A853]" />
-                        Analyze Upper-Body Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUpload}
-                        />
-                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setInputMode("photos")}
+                        className="px-5 py-2.5 rounded-full bg-white border border-[#DADCE0] text-[#202124] text-sm font-semibold cursor-pointer"
+                      >
+                        Upload Views
+                      </button>
                     </div>
                   </div>
-                ) : status === "loading_model" || status === "requesting_camera" || saving ? (
+                ) : status === "loading_model" ||
+                  status === "requesting_camera" ||
+                  saving ? (
                   <div className="space-y-3">
                     <div className="w-12 h-12 mx-auto rounded-full border-4 border-[#E6F4EA] border-t-[#34A853] animate-spin" />
                     <p className="text-sm font-semibold text-[#202124]">
-                      {saving
-                        ? "Calculating upper-body proportions & posture metrics..."
-                        : statusMsg}
+                      {saving ? "Calculating physique rating..." : statusMsg}
                     </p>
                   </div>
                 ) : (
-                  <div className="max-w-md space-y-4">
+                  <div className="max-w-sm space-y-4">
                     <div className="w-16 h-16 mx-auto rounded-3xl bg-[#34A853] text-white flex items-center justify-center shadow-md">
                       <Activity className="w-8 h-8" />
                     </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-[#202124]">
-                        Start 3-Angle Physique & Posture Scan
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#5F6368] mt-1.5 leading-relaxed">
-                        Prop your phone or laptop at chest height and stand ~2m back.
-                        A built-in countdown gives you time to step into Front, Side,
-                        and Back poses.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <h3 className="text-lg font-bold text-[#202124]">
+                      3-Angle Physique Scan
+                    </h3>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={() => startScan()}
                         className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-sm font-semibold shadow-sm cursor-pointer"
                       >
                         <Camera className="w-4 h-4" />
-                        Enable Camera & Start Scan
+                        Start Live Scan
                       </button>
-                      <label className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white border border-[#DADCE0] hover:bg-[#F8FAFC] text-[#3C4043] text-sm font-semibold cursor-pointer">
-                        <Upload className="w-4 h-4 text-[#34A853]" />
-                        Analyze Upper-Body Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUpload}
-                        />
-                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setInputMode("photos")}
+                        className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white border border-[#DADCE0] hover:bg-[#F8FAFC] text-[#3C4043] text-sm font-semibold cursor-pointer"
+                      >
+                        <ImagePlus className="w-4 h-4 text-[#34A853]" />
+                        Take / Upload Views
+                      </button>
                     </div>
                   </div>
                 )}
@@ -853,7 +1004,7 @@ export function PhysiqueScanner() {
           </div>
 
           {status === "scanning" && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -875,60 +1026,33 @@ export function PhysiqueScanner() {
                 </button>
               </div>
 
-              {capturedCount > 0 && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => finalizeScan(capturedAngles, delegateUsed)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Finish Now ({capturedCount}/{PHYSIQUE_STEPS.length} poses)
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {poseDetected && (
+                  <button
+                    type="button"
+                    onClick={commitManualLiveSnap}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-xs font-semibold shadow-xs cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    Snap {currentSpec.shortLabel}
+                  </button>
+                )}
+                {capturedCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => finalizeScan(capturedAngles, delegateUsed)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#202124] hover:bg-black text-white text-xs font-semibold shadow-xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Finish ({capturedCount}/3)
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
-
-        {/* Right Side Guidance & Transparency Panel */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="fit-card p-5 space-y-3">
-            <h3 className="text-sm font-bold text-[#202124]">
-              Scan Setup Checklist
-            </h3>
-            <ul className="space-y-2 text-xs text-[#5F6368]">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
-                <span>Wear fitted clothing so shoulder & hip landmarks track cleanly.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
-                <span>Keep camera level at chest height (~1.8–2.5m away) to avoid tilt distortion.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#34A853] shrink-0 mt-0.5" />
-                <span>
-                  Height reference:{" "}
-                  <strong className="text-[#202124]">
-                    {profile?.heightCm ? `${profile.heightCm} cm (User Entered)` : "Set in Profile"}
-                  </strong>
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="fit-card p-5 space-y-2 bg-[#FEF7E0]/60 border-[#FEEFC3]">
-            <div className="text-xs font-bold text-[#B06000]">
-              Honest Computer-Vision Scope
-            </div>
-            <p className="text-xs text-[#5F6368] leading-relaxed text-justify">
-              Camera pose tracking produces visual proportion & posture estimates
-              only. ChadCheck never claims to measure body-fat %, muscle mass, or
-              tape circumferences from ordinary webcam photos.
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

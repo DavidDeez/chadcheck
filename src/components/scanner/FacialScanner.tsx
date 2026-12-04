@@ -6,14 +6,13 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
-  Cpu,
+  ImagePlus,
   Maximize2,
   Minimize2,
   RefreshCw,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
-  Upload,
+  Trash2,
   VideoOff,
 } from "lucide-react";
 import {
@@ -50,7 +49,7 @@ interface BufferedFrame {
 
 export function FacialScanner() {
   const router = useRouter();
-  const { profile, settings, addFacialScan } = useApp();
+  const { profile, settings, isAdmin, addFacialScan } = useApp();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -60,10 +59,11 @@ export function FacialScanner() {
   const frameBufferRef = useRef<BufferedFrame[]>([]);
   const lastCaptureTsRef = useRef<number>(0);
 
+  const [inputMode, setInputMode] = useState<"live" | "photos">("live");
   const [status, setStatus] = useState<
     "idle" | "loading_model" | "requesting_camera" | "scanning" | "completed" | "error"
   >("idle");
-  const [statusMsg, setStatusMsg] = useState("Ready to start guided 7-angle facial scan.");
+  const [statusMsg, setStatusMsg] = useState("Ready to scan");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [delegateUsed, setDelegateUsed] = useState<"GPU" | "CPU">("GPU");
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
@@ -74,20 +74,28 @@ export function FacialScanner() {
     Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>
   >({});
 
-  // Live telemetry state (throttled updates for smooth 60fps canvas rendering)
+  // Session-only preview URLs for multi-view photo uploads (discarded on unmount)
+  const [slotPreviews, setSlotPreviews] = useState<
+    Partial<Record<FacialCaptureAngle, string>>
+  >({});
+  const [processingSlot, setProcessingSlot] =
+    useState<FacialCaptureAngle | null>(null);
+
   const [faceDetected, setFaceDetected] = useState(false);
   const [livePose, setLivePose] = useState<HeadPose>({ yaw: 0, pitch: 0, roll: 0 });
-  const [liveHint, setLiveHint] = useState("Position your face inside the circle");
+  const [liveHint, setLiveHint] = useState("Center your face in the ring");
   const [liveWarnings, setLiveWarnings] = useState<string[]>([]);
   const [liveQuality, setLiveQuality] = useState<FrameQualityMetrics | null>(null);
   const [stepProgress, setStepProgress] = useState(0);
   const [saving, setSaving] = useState(false);
 
-  // Refs synced with React state for the RAF loop
   const stepIdxRef = useRef(0);
-  const capturedRef = useRef<Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>>({});
+  const capturedRef = useRef<
+    Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>
+  >({});
   const mirrorRef = useRef(true);
   const storeThumbRef = useRef(settings.privacy.storeScanThumbnails);
+  const latestLiveFrameRef = useRef<BufferedFrame | null>(null);
 
   useEffect(() => {
     stepIdxRef.current = currentStepIdx;
@@ -123,7 +131,9 @@ export function FacialScanner() {
     return () => stopCamera();
   }, [stopCamera]);
 
-  const captureOptionalThumbnail = (video: HTMLVideoElement): string | undefined => {
+  const captureOptionalThumbnail = (
+    video: HTMLVideoElement
+  ): string | undefined => {
     if (!storeThumbRef.current || video.videoWidth === 0) return undefined;
     try {
       const c = document.createElement("canvas");
@@ -149,6 +159,7 @@ export function FacialScanner() {
     ) => {
       stopCamera();
       setSaving(true);
+      setErrorMsg(null);
       try {
         const analysis = computeFacialAnalysis(finalAngles);
         const list = Object.values(finalAngles).filter(
@@ -170,7 +181,9 @@ export function FacialScanner() {
           delegateUsed: delegate,
           anglesCaptured: list.map((a) => a.angle),
           angleDetails: finalAngles,
-          completenessPct: Math.round((list.length / FACIAL_ANGLE_SPECS.length) * 100),
+          completenessPct: Math.round(
+            (list.length / FACIAL_ANGLE_SPECS.length) * 100
+          ),
           averageQuality: avgQ,
           averageLighting: avgLight,
           metrics: analysis.metrics,
@@ -179,13 +192,10 @@ export function FacialScanner() {
 
         await addFacialScan(result);
         setStatus("completed");
-        setStatusMsg("Facial analysis complete and saved locally!");
         router.push("/facial");
       } catch (err) {
         setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Could not compute facial metrics from captured landmarks."
+          err instanceof Error ? err.message : "Could not analyze facial views."
         );
         setStatus("error");
       } finally {
@@ -194,6 +204,35 @@ export function FacialScanner() {
     },
     [addFacialScan, profile?.id, router, stopCamera]
   );
+
+  const commitManualLiveSnap = () => {
+    const frame = latestLiveFrameRef.current;
+    if (!frame) return;
+    const spec = FACIAL_ANGLE_SPECS[stepIdxRef.current];
+    const vid = videoRef.current;
+    const captured: CapturedFacialAngle = {
+      angle: spec.id,
+      capturedAt: new Date().toISOString(),
+      framesEvaluated: 1,
+      bestFrameQuality: frame.quality,
+      headPose: frame.pose,
+      landmarks: frame.landmarks,
+      thumbnailDataUrl: vid ? captureOptionalThumbnail(vid) : undefined,
+    };
+    const nextAngles = { ...capturedRef.current, [spec.id]: captured };
+    capturedRef.current = nextAngles;
+    setCapturedAngles(nextAngles);
+    frameBufferRef.current = [];
+    setStepProgress(0);
+
+    const nextIdx = stepIdxRef.current + 1;
+    if (nextIdx >= FACIAL_ANGLE_SPECS.length) {
+      finalizeScan(nextAngles, delegateUsed);
+    } else {
+      stepIdxRef.current = nextIdx;
+      setCurrentStepIdx(nextIdx);
+    }
+  };
 
   const startScan = useCallback(
     async (preferredFacing: "user" | "environment" = facingMode) => {
@@ -205,21 +244,21 @@ export function FacialScanner() {
       stepIdxRef.current = 0;
       frameBufferRef.current = [];
       prevLandmarksRef.current = null;
+      latestLiveFrameRef.current = null;
       setStepProgress(0);
 
       try {
         setStatus("loading_model");
-        const { landmarker, delegate } = await getFaceLandmarker((msg) =>
-          setStatusMsg(msg)
-        );
+        setStatusMsg("Preparing scanner...");
+        const { landmarker, delegate } = await getFaceLandmarker();
         setDelegateUsed(delegate);
 
         setStatus("requesting_camera");
-        setStatusMsg("Requesting camera permission...");
+        setStatusMsg("Requesting camera access...");
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           throw new Error(
-            "Camera API is unavailable in this browser context (requires HTTPS or localhost). You can still analyze a local front-facing photo below."
+            "Camera unavailable. Switch to Capture / Upload Views to take or upload photos."
           );
         }
 
@@ -234,12 +273,12 @@ export function FacialScanner() {
         streamRef.current = stream;
 
         const video = videoRef.current;
-        if (!video) throw new Error("Video element unmounted.");
+        if (!video) throw new Error("Camera view unavailable.");
         video.srcObject = stream;
         await video.play();
 
         setStatus("scanning");
-        setStatusMsg("Live MediaPipe Face Landmarker active");
+        setStatusMsg("Scanner active");
 
         let lastUiUpdate = 0;
         let lastVideoTime = -1;
@@ -250,7 +289,10 @@ export function FacialScanner() {
           if (!vid || !canvas || !streamRef.current) return;
 
           if (vid.readyState >= 2 && vid.videoWidth > 0) {
-            if (canvas.width !== vid.videoWidth || canvas.height !== vid.videoHeight) {
+            if (
+              canvas.width !== vid.videoWidth ||
+              canvas.height !== vid.videoHeight
+            ) {
               canvas.width = vid.videoWidth;
               canvas.height = vid.videoHeight;
             }
@@ -261,13 +303,15 @@ export function FacialScanner() {
               const rawLms = detection.faceLandmarks?.[0] as
                 | NormalizedLandmark[]
                 | undefined;
-              const matrixData = detection.facialTransformationMatrixes?.[0]?.data;
+              const matrixData =
+                detection.facialTransformationMatrixes?.[0]?.data;
 
               const spec = FACIAL_ANGLE_SPECS[stepIdxRef.current];
               const ctx = canvas.getContext("2d");
 
               if (!rawLms || rawLms.length < 468) {
                 prevLandmarksRef.current = null;
+                latestLiveFrameRef.current = null;
                 frameBufferRef.current = [];
                 if (ctx) {
                   drawFaceScanOverlay(ctx, canvas.width, canvas.height, null, {
@@ -283,8 +327,8 @@ export function FacialScanner() {
                   lastUiUpdate = now;
                   setFaceDetected(false);
                   setStepProgress(0);
-                  setLiveHint("No complete face detected — center your face in good light");
-                  setLiveWarnings(["Incomplete facial detection"]);
+                  setLiveHint("Center your face in good light");
+                  setLiveWarnings(["Face not detected"]);
                 }
               } else {
                 const pose = estimateHeadPose(matrixData, rawLms);
@@ -305,7 +349,18 @@ export function FacialScanner() {
                   framing.warnings
                 );
 
-                // Strict frame acceptance gate: reject poor lighting, blurry frames, excessive motion, bad framing
+                const cleanLms = rawLms.map((p) => ({
+                  x: p.x,
+                  y: p.y,
+                  z: p.z,
+                  visibility: p.visibility,
+                }));
+                latestLiveFrameRef.current = {
+                  landmarks: cleanLms,
+                  quality,
+                  pose,
+                };
+
                 const frameValid =
                   aligned &&
                   quality.brightness >= 55 &&
@@ -318,18 +373,12 @@ export function FacialScanner() {
                   if (now - lastCaptureTsRef.current >= 160) {
                     lastCaptureTsRef.current = now;
                     frameBufferRef.current.push({
-                      landmarks: rawLms.map((p) => ({
-                        x: p.x,
-                        y: p.y,
-                        z: p.z,
-                        visibility: p.visibility,
-                      })),
+                      landmarks: cleanLms,
                       quality,
                       pose,
                     });
                   }
                 } else if (!aligned) {
-                  // Reset partial buffer if head moves out of requested pose
                   frameBufferRef.current = [];
                 }
 
@@ -349,10 +398,10 @@ export function FacialScanner() {
                   });
                 }
 
-                // Commit angle once enough valid frames have been buffered, selecting highest-quality frame
                 if (frameBufferRef.current.length >= FRAMES_PER_ANGLE) {
                   const best = [...frameBufferRef.current].sort(
-                    (a, b) => b.quality.overallQuality - a.quality.overallQuality
+                    (a, b) =>
+                      b.quality.overallQuality - a.quality.overallQuality
                   )[0];
 
                   const captured: CapturedFacialAngle = {
@@ -405,11 +454,9 @@ export function FacialScanner() {
         const message =
           err instanceof Error
             ? err.name === "NotAllowedError"
-              ? "Camera permission was denied. Please allow camera access in your browser site settings and retry."
-              : err.name === "NotFoundError"
-                ? "No camera was found on this device. You can upload a local front-facing photo below instead."
-                : err.message
-            : "Failed to initialize facial scanner.";
+              ? "Camera permission denied. Allow camera access or use Capture / Upload Views."
+              : err.message
+            : "Could not start camera.";
         setErrorMsg(message);
         setStatus("error");
       }
@@ -418,46 +465,46 @@ export function FacialScanner() {
   );
 
   /**
-   * Real local photo fallback using the exact same MediaPipe FaceLandmarker model
-   * for users without a webcam. Clearly labeled as a single-angle front capture.
+   * Multi-view photo capture/upload handler for any of the 7 facial views.
    */
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAnglePhotoUpload = async (
+    angle: FacialCaptureAngle,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setStatus("loading_model");
-    setStatusMsg("Loading MediaPipe Face Landmarker to analyze local photo...");
+    setProcessingSlot(angle);
 
     try {
-      const { landmarker, delegate } = await getFaceLandmarker((msg) =>
-        setStatusMsg(msg)
-      );
+      const { landmarker, delegate } = await getFaceLandmarker();
       setDelegateUsed(delegate);
 
       const url = URL.createObjectURL(file);
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Could not decode selected image."));
+        img.onerror = () => reject(new Error("Could not read image."));
         img.src = url;
       });
 
-      // Draw image to offscreen canvas for quality check + MediaPipe inference
       const off = document.createElement("canvas");
       const maxDim = 960;
       const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       off.width = Math.round(img.width * scale);
       off.height = Math.round(img.height * scale);
       const ctx = off.getContext("2d");
-      if (!ctx) throw new Error("Canvas context unavailable.");
+      if (!ctx) throw new Error("Canvas unavailable.");
       ctx.drawImage(img, 0, 0, off.width, off.height);
-      URL.revokeObjectURL(url);
 
       const result = landmarker.detectForVideo(off, performance.now());
-      const rawLms = result.faceLandmarks?.[0] as NormalizedLandmark[] | undefined;
+      const rawLms = result.faceLandmarks?.[0] as
+        | NormalizedLandmark[]
+        | undefined;
       if (!rawLms || rawLms.length < 468) {
+        URL.revokeObjectURL(url);
         throw new Error(
-          "No clear face detected in this photo. Use a well-lit, straight-on portrait photo."
+          `No face detected in that ${angle.replace(/_/g, " ")} photo. Try a clearer, well-lit image.`
         );
       }
 
@@ -471,36 +518,46 @@ export function FacialScanner() {
         blurScore: 140,
         stabilityScore: 100,
         framingScore: framing.framingScore,
-        overallQuality: Math.max(70, Math.round((framing.framingScore + 85) / 2)),
-        warnings:
-          Math.abs(pose.yaw) > 15
-            ? ["Photo is slightly angled; front-facing photos yield highest symmetry precision."]
-            : [],
+        overallQuality: Math.max(72, Math.round((framing.framingScore + 86) / 2)),
+        warnings: [],
       };
 
-      const singleAngle: Partial<Record<FacialCaptureAngle, CapturedFacialAngle>> = {
-        front: {
-          angle: "front",
-          capturedAt: new Date().toISOString(),
-          framesEvaluated: 1,
-          bestFrameQuality: quality,
-          headPose: pose,
-          landmarks: rawLms.map((p) => ({
-            x: p.x,
-            y: p.y,
-            z: p.z,
-            visibility: p.visibility,
-          })),
-        },
+      const captured: CapturedFacialAngle = {
+        angle,
+        capturedAt: new Date().toISOString(),
+        framesEvaluated: 1,
+        bestFrameQuality: quality,
+        headPose: pose,
+        landmarks: rawLms.map((p) => ({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          visibility: p.visibility,
+        })),
       };
 
-      await finalizeScan(singleAngle, delegate);
+      setCapturedAngles((prev) => ({ ...prev, [angle]: captured }));
+      setSlotPreviews((prev) => ({ ...prev, [angle]: url }));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Photo analysis failed.");
-      setStatus("error");
+      setErrorMsg(err instanceof Error ? err.message : "Could not process photo.");
     } finally {
+      setProcessingSlot(null);
       e.target.value = "";
     }
+  };
+
+  const removeSlot = (angle: FacialCaptureAngle) => {
+    setCapturedAngles((prev) => {
+      const next = { ...prev };
+      delete next[angle];
+      return next;
+    });
+    setSlotPreviews((prev) => {
+      if (prev[angle]) URL.revokeObjectURL(prev[angle]!);
+      const next = { ...prev };
+      delete next[angle];
+      return next;
+    });
   };
 
   const currentSpec = FACIAL_ANGLE_SPECS[currentStepIdx] ?? FACIAL_ANGLE_SPECS[0];
@@ -514,7 +571,7 @@ export function FacialScanner() {
           : "space-y-5"
       }
     >
-      {/* Top Guided Progress Bar */}
+      {/* Top Bar + Mode Switch */}
       <div
         className={`rounded-3xl p-4 sm:p-5 border ${
           isFullscreen
@@ -524,35 +581,62 @@ export function FacialScanner() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E8F0FE] text-[#1A73E8]">
-                <Sparkles className="w-3.5 h-3.5" />
-                MediaPipe 478-Point Face Landmarker
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F4] text-[#5F6368]">
-                <Cpu className="w-3 h-3" />
-                {delegateUsed} Inference
-              </span>
-            </div>
             <h2
-              className={`text-base sm:text-lg font-bold mt-1.5 ${
+              className={`text-base sm:text-lg font-bold ${
                 isFullscreen ? "text-white" : "text-[#202124]"
               }`}
             >
-              {status === "scanning"
-                ? `Step ${currentStepIdx + 1} of ${FACIAL_ANGLE_SPECS.length}: ${currentSpec.label}`
-                : "Guided 7-Angle Multi-View Facial Scan"}
+              {inputMode === "photos"
+                ? `Multi-Angle Facial Photos (${capturedCount}/7)`
+                : status === "scanning"
+                  ? `Step ${currentStepIdx + 1}/7 · ${currentSpec.label}`
+                  : "7-Angle Facial Scan"}
             </h2>
-            <p
-              className={`text-xs mt-0.5 ${
-                isFullscreen ? "text-slate-300" : "text-[#5F6368]"
-              }`}
-            >
-              {status === "scanning" ? currentSpec.instruction : statusMsg}
-            </p>
+            {status === "scanning" && inputMode === "live" && (
+              <p
+                className={`text-xs mt-0.5 ${
+                  isFullscreen ? "text-slate-300" : "text-[#5F6368]"
+                }`}
+              >
+                {currentSpec.instruction}
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {status !== "scanning" && (
+              <div className="inline-flex p-0.5 rounded-full bg-[#F1F3F4] border border-[#E8EAED] text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInputMode("live")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-all ${
+                    inputMode === "live"
+                      ? "bg-[#4285F4] text-white shadow-2xs"
+                      : "text-[#5F6368]"
+                  }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  Live Scan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCamera();
+                    setStatus("idle");
+                    setInputMode("photos");
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full cursor-pointer transition-all ${
+                    inputMode === "photos"
+                      ? "bg-[#4285F4] text-white shadow-2xs"
+                      : "text-[#5F6368]"
+                  }`}
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  Capture / Upload Views
+                </button>
+              </div>
+            )}
+
             {status === "scanning" && (
               <>
                 <button
@@ -577,320 +661,408 @@ export function FacialScanner() {
                   ) : (
                     <Maximize2 className="w-3.5 h-3.5" />
                   )}
-                  <span className="hidden sm:inline">
-                    {isFullscreen ? "Exit Full" : "Full Screen"}
-                  </span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* 7-Angle Step Chips */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 mt-4">
-          {FACIAL_ANGLE_SPECS.map((step, idx) => {
-            const done = Boolean(capturedAngles[step.id]);
-            const active = status === "scanning" && idx === currentStepIdx;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                disabled={status !== "scanning"}
-                onClick={() => {
-                  frameBufferRef.current = [];
-                  setCurrentStepIdx(idx);
-                }}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold text-center border transition-all cursor-pointer disabled:cursor-default ${
-                  done
-                    ? "bg-[#E6F4EA] border-[#CEEAD6] text-[#137333]"
-                    : active
-                      ? "bg-[#4285F4] border-[#4285F4] text-white shadow-xs"
-                      : isFullscreen
-                        ? "bg-slate-800 border-slate-700 text-slate-400"
-                        : "bg-[#F8FAFC] border-[#E8EAED] text-[#70757A]"
-                }`}
-              >
-                <div className="flex items-center justify-center gap-1">
-                  {done && <CheckCircle2 className="w-3 h-3 shrink-0" />}
-                  <span className="truncate">{step.shortLabel}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        {/* 7-Angle Step Chips (in live mode) */}
+        {inputMode === "live" && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 mt-4">
+            {FACIAL_ANGLE_SPECS.map((step, idx) => {
+              const done = Boolean(capturedAngles[step.id]);
+              const active = status === "scanning" && idx === currentStepIdx;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  disabled={status !== "scanning"}
+                  onClick={() => {
+                    frameBufferRef.current = [];
+                    setCurrentStepIdx(idx);
+                  }}
+                  className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold text-center border transition-all cursor-pointer disabled:cursor-default ${
+                    done
+                      ? "bg-[#E6F4EA] border-[#CEEAD6] text-[#137333]"
+                      : active
+                        ? "bg-[#4285F4] border-[#4285F4] text-white shadow-xs"
+                        : isFullscreen
+                          ? "bg-slate-800 border-slate-700 text-slate-400"
+                          : "bg-[#F8FAFC] border-[#E8EAED] text-[#70757A]"
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    {done && <CheckCircle2 className="w-3 h-3 shrink-0" />}
+                    <span className="truncate">{step.shortLabel}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Camera Viewport + Live Telemetry */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8">
-          <div className="relative rounded-3xl overflow-hidden bg-[#111827] border border-[#E8EAED] aspect-[3/4] sm:aspect-[4/3] w-full shadow-md">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className={`absolute inset-0 w-full h-full object-cover ${
-                facingMode === "user" ? "scale-x-[-1]" : ""
-              } ${status === "scanning" ? "opacity-100" : "opacity-0"}`}
-            />
-            <canvas
-              ref={canvasRef}
-              className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${
-                status === "scanning" ? "opacity-100" : "opacity-0"
-              }`}
-            />
+      {errorMsg && inputMode === "photos" && (
+        <div className="p-3.5 rounded-2xl bg-[#FCE8E6] border border-[#FAD2CF] text-xs font-semibold text-[#C5221F]">
+          {errorMsg}
+        </div>
+      )}
 
-            {/* Overlay HUD when scanning */}
-            {status === "scanning" && (
-              <>
-                <div className="absolute top-3 inset-x-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                  <div
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md flex items-center gap-1.5 ${
-                      faceDetected
-                        ? "bg-[#34A853]/90 text-white"
-                        : "bg-[#EA4335]/90 text-white"
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                    {faceDetected ? "Face Locked" : "Searching for Face"}
+      {/* MODE 1: Multi-View Photo Capture / Upload */}
+      {inputMode === "photos" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+            {FACIAL_ANGLE_SPECS.map((spec) => {
+              const captured = capturedAngles[spec.id];
+              const preview = slotPreviews[spec.id];
+              const busy = processingSlot === spec.id;
+              return (
+                <div
+                  key={spec.id}
+                  className={`fit-card p-3.5 flex flex-col justify-between gap-2.5 ${
+                    captured ? "border-[#34A853] bg-[#F4FBF6]/50" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-[#202124] truncate">
+                      {spec.shortLabel}
+                      {spec.id === "front" && (
+                        <span className="text-[#EA4335] ml-0.5">*</span>
+                      )}
+                    </span>
+                    {captured ? (
+                      <button
+                        type="button"
+                        onClick={() => removeSlot(spec.id)}
+                        className="p-1 text-[#70757A] hover:text-[#EA4335] cursor-pointer"
+                        aria-label={`Remove ${spec.shortLabel}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    ) : null}
                   </div>
 
-                  <div className="px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-slate-900/75 text-white backdrop-blur-md">
-                    Yaw {livePose.yaw.toFixed(0)}° · Pitch {livePose.pitch.toFixed(0)}° · Roll{" "}
-                    {livePose.roll.toFixed(0)}°
-                  </div>
-                </div>
-
-                <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-2 pointer-events-none">
-                  <div className="px-4 py-2 rounded-2xl bg-slate-900/80 text-white text-xs sm:text-sm font-semibold backdrop-blur-md text-center shadow-lg">
-                    {liveHint}
-                    {stepProgress > 0 && (
-                      <span className="ml-2 text-[#81C995]">
-                        ({Math.round(stepProgress * 100)}%)
-                      </span>
+                  <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#F8FAFC] border border-dashed border-[#DADCE0] flex items-center justify-center">
+                    {busy ? (
+                      <div className="w-7 h-7 rounded-full border-3 border-[#E8F0FE] border-t-[#4285F4] animate-spin" />
+                    ) : preview ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={preview}
+                          alt={spec.label}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#34A853] text-white flex items-center justify-center shadow-sm">
+                          <CheckCircle2 className="w-4 h-4" />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-center p-2 text-[#70757A]">
+                        <ImagePlus className="w-6 h-6 mx-auto mb-1 opacity-70" />
+                        <span className="text-[11px] font-medium block">
+                          {spec.shortLabel}
+                        </span>
+                      </div>
                     )}
                   </div>
-                  {liveWarnings.length > 0 && (
-                    <div className="px-3.5 py-1.5 rounded-xl bg-[#FBBC04]/95 text-[#202124] text-xs font-semibold flex items-center gap-1.5 shadow-sm">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{liveWarnings[0]}</span>
+
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-[#E8F0FE] hover:bg-[#D2E3FC] text-[#1A73E8] text-xs font-semibold cursor-pointer transition-colors">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{captured ? "Retake / Replace" : "Take / Upload"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAnglePhotoUpload(spec.id, e)}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 fit-card p-4">
+            <span className="text-xs text-[#5F6368]">
+              {capturedAngles.front
+                ? `${capturedCount} of 7 views ready.`
+                : "Capture or upload at least the Front view to analyze."}
+            </span>
+            <button
+              type="button"
+              disabled={!capturedAngles.front || saving}
+              onClick={() => finalizeScan(capturedAngles, delegateUsed)}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#4285F4] hover:bg-[#3367D6] text-white text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              {saving
+                ? "Analyzing..."
+                : `Analyze ${capturedCount || 1} Facial View${capturedCount === 1 ? "" : "s"}`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* MODE 2: Live Guided Camera Scan */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className={isAdmin ? "lg:col-span-8" : "lg:col-span-12 max-w-3xl mx-auto w-full"}>
+            <div className="relative rounded-3xl overflow-hidden bg-[#111827] border border-[#E8EAED] aspect-[3/4] sm:aspect-[4/3] w-full shadow-md">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className={`absolute inset-0 w-full h-full object-cover ${
+                  facingMode === "user" ? "scale-x-[-1]" : ""
+                } ${status === "scanning" ? "opacity-100" : "opacity-0"}`}
+              />
+              <canvas
+                ref={canvasRef}
+                className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${
+                  status === "scanning" ? "opacity-100" : "opacity-0"
+                }`}
+              />
+
+              {status === "scanning" && (
+                <>
+                  <div className="absolute top-3 inset-x-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md flex items-center gap-1.5 ${
+                        faceDetected
+                          ? "bg-[#34A853]/90 text-white"
+                          : "bg-[#EA4335]/90 text-white"
+                      }`}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                      {faceDetected ? "Face Locked" : "Align Face"}
+                    </div>
+
+                    {isAdmin && (
+                      <div className="px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-slate-900/75 text-white backdrop-blur-md">
+                        Yaw {livePose.yaw.toFixed(0)}° · Pitch{" "}
+                        {livePose.pitch.toFixed(0)}° · Roll{" "}
+                        {livePose.roll.toFixed(0)}°
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-2 pointer-events-none">
+                    <div className="px-4 py-2 rounded-2xl bg-slate-900/80 text-white text-xs sm:text-sm font-semibold backdrop-blur-md text-center shadow-lg">
+                      {liveHint}
+                      {stepProgress > 0 && (
+                        <span className="ml-2 text-[#81C995]">
+                          ({Math.round(stepProgress * 100)}%)
+                        </span>
+                      )}
+                    </div>
+                    {liveWarnings.length > 0 && (
+                      <div className="px-3.5 py-1.5 rounded-xl bg-[#FBBC04]/95 text-[#202124] text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{liveWarnings[0]}</span>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {status !== "scanning" && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F8FAFC] to-[#EEF4FF]">
+                  {status === "error" ? (
+                    <div className="max-w-sm space-y-4">
+                      <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCE8E6] text-[#EA4335] flex items-center justify-center">
+                        <VideoOff className="w-7 h-7" />
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#5F6368]">
+                        {errorMsg}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => startScan()}
+                          className="px-5 py-2.5 rounded-full bg-[#4285F4] text-white text-sm font-semibold hover:bg-[#3367D6] cursor-pointer"
+                        >
+                          Retry Camera
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInputMode("photos")}
+                          className="px-5 py-2.5 rounded-full bg-white border border-[#DADCE0] text-[#202124] text-sm font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+                        >
+                          Upload Views
+                        </button>
+                      </div>
+                    </div>
+                  ) : status === "loading_model" ||
+                    status === "requesting_camera" ||
+                    saving ? (
+                    <div className="space-y-3">
+                      <div className="w-12 h-12 mx-auto rounded-full border-4 border-[#E8F0FE] border-t-[#4285F4] animate-spin" />
+                      <p className="text-sm font-semibold text-[#202124]">
+                        {saving ? "Calculating facial rating..." : statusMsg}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="max-w-sm space-y-4">
+                      <div className="w-16 h-16 mx-auto rounded-3xl bg-[#4285F4] text-white flex items-center justify-center shadow-md">
+                        <Camera className="w-8 h-8" />
+                      </div>
+                      <h3 className="text-lg font-bold text-[#202124]">
+                        7-Angle Facial Scan
+                      </h3>
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => startScan()}
+                          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4285F4] hover:bg-[#3367D6] text-white text-sm font-semibold shadow-sm cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4" />
+                          Start Live Scan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInputMode("photos")}
+                          className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white border border-[#DADCE0] hover:bg-[#F8FAFC] text-[#3C4043] text-sm font-semibold cursor-pointer"
+                        >
+                          <ImagePlus className="w-4 h-4 text-[#4285F4]" />
+                          Take / Upload Views
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
-              </>
-            )}
+              )}
+            </div>
 
-            {/* Idle / Loading / Error overlay */}
-            {status !== "scanning" && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F8FAFC] to-[#EEF4FF]">
-                {status === "error" ? (
-                  <div className="max-w-md space-y-4">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCE8E6] text-[#EA4335] flex items-center justify-center">
-                      <VideoOff className="w-7 h-7" />
-                    </div>
-                    <h3 className="text-base font-bold text-[#202124]">
-                      Camera / Model Issue
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#5F6368] leading-relaxed">
-                      {errorMsg}
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => startScan()}
-                        className="px-5 py-2.5 rounded-full bg-[#4285F4] text-white text-sm font-semibold hover:bg-[#3367D6] cursor-pointer"
-                      >
-                        Retry Camera
-                      </button>
-                      <label className="px-5 py-2.5 rounded-full bg-white border border-[#DADCE0] text-[#202124] text-sm font-semibold hover:bg-[#F8FAFC] cursor-pointer inline-flex items-center gap-2">
-                        <Upload className="w-4 h-4 text-[#4285F4]" />
-                        Analyze Local Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUpload}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                ) : status === "loading_model" || status === "requesting_camera" || saving ? (
-                  <div className="space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-full border-4 border-[#E8F0FE] border-t-[#4285F4] animate-spin" />
-                    <p className="text-sm font-semibold text-[#202124]">
-                      {saving ? "Computing 13 deterministic facial metrics..." : statusMsg}
-                    </p>
-                    <p className="text-xs text-[#70757A]">
-                      Runs 100% locally in your browser using MediaPipe WebAssembly
-                    </p>
-                  </div>
-                ) : (
-                  <div className="max-w-md space-y-4">
-                    <div className="w-16 h-16 mx-auto rounded-3xl bg-[#4285F4] text-white flex items-center justify-center shadow-md">
-                      <Camera className="w-8 h-8" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-[#202124]">
-                        Start 7-Angle Facial Scan
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#5F6368] mt-1.5 leading-relaxed">
-                        Face a soft, even light source. Our local MediaPipe engine
-                        automatically captures 5 valid frames per angle and keeps only
-                        the sharpest frame.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => startScan()}
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4285F4] hover:bg-[#3367D6] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-                      >
-                        <Camera className="w-4 h-4" />
-                        Enable Camera & Start Scan
-                      </button>
-                      <label className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white border border-[#DADCE0] hover:bg-[#F8FAFC] text-[#3C4043] text-sm font-semibold cursor-pointer">
-                        <Upload className="w-4 h-4 text-[#4285F4]" />
-                        Analyze Front Photo
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUpload}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
+            {status === "scanning" && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      setStatus("idle");
+                    }}
+                    className="px-4 py-2 rounded-full bg-white border border-[#DADCE0] text-xs font-semibold text-[#5F6368] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startScan()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#DADCE0] text-xs font-semibold text-[#5F6368] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Restart
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {faceDetected && (
+                    <button
+                      type="button"
+                      onClick={commitManualLiveSnap}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-semibold shadow-xs cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      Snap {currentSpec.shortLabel}
+                    </button>
+                  )}
+                  {capturedAngles.front && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => finalizeScan(capturedAngles, delegateUsed)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-xs font-semibold shadow-xs cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Finish ({capturedCount}/7)
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Action Controls Bar when scanning */}
-          {status === "scanning" && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopCamera();
-                    setStatus("idle");
-                  }}
-                  className="px-4 py-2 rounded-full bg-white border border-[#DADCE0] text-xs font-semibold text-[#5F6368] hover:text-[#202124] cursor-pointer"
-                >
-                  Cancel Scan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startScan()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#DADCE0] text-xs font-semibold text-[#5F6368] hover:text-[#202124] cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Restart
-                </button>
+          {/* Admin-only Frame Telemetry Panel */}
+          {isAdmin && (
+            <div className="lg:col-span-4 fit-card p-5 space-y-4">
+              <h3 className="text-sm font-bold text-[#202124]">
+                Frame Quality Telemetry
+              </h3>
+              <div className="space-y-3 text-xs">
+                {[
+                  {
+                    label: "Lighting",
+                    value: liveQuality
+                      ? `${Math.round(liveQuality.brightness)} lum`
+                      : "—",
+                    pct: liveQuality
+                      ? Math.max(0, 100 - Math.abs(liveQuality.brightness - 135))
+                      : 0,
+                    ok: liveQuality
+                      ? liveQuality.brightness >= 58 &&
+                        liveQuality.brightness <= 222
+                      : false,
+                  },
+                  {
+                    label: "Sharpness",
+                    value: liveQuality
+                      ? `${Math.round(liveQuality.blurScore)} var`
+                      : "—",
+                    pct: liveQuality
+                      ? Math.min(100, (liveQuality.blurScore / 180) * 100)
+                      : 0,
+                    ok: liveQuality ? liveQuality.blurScore >= 32 : false,
+                  },
+                  {
+                    label: "Stability",
+                    value: liveQuality ? `${liveQuality.stabilityScore}%` : "—",
+                    pct: liveQuality?.stabilityScore ?? 0,
+                    ok: liveQuality ? liveQuality.stabilityScore >= 55 : false,
+                  },
+                  {
+                    label: "Framing",
+                    value: liveQuality ? `${liveQuality.framingScore}%` : "—",
+                    pct: liveQuality?.framingScore ?? 0,
+                    ok: liveQuality ? liveQuality.framingScore >= 60 : false,
+                  },
+                ].map((row) => (
+                  <div key={row.label}>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[#5F6368] font-medium">
+                        {row.label}
+                      </span>
+                      <span
+                        className={`font-semibold ${
+                          !liveQuality
+                            ? "text-[#70757A]"
+                            : row.ok
+                              ? "text-[#137333]"
+                              : "text-[#C5221F]"
+                        }`}
+                      >
+                        {row.value}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#F1F3F4] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-200"
+                        style={{
+                          width: `${Math.max(4, row.pct)}%`,
+                          backgroundColor: !liveQuality
+                            ? "#DADCE0"
+                            : row.ok
+                              ? "#34A853"
+                              : "#FBBC04",
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-
-              {capturedAngles.front && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => finalizeScan(capturedAngles, delegateUsed)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#34A853] hover:bg-[#2B8A44] text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Finish Now ({capturedCount}/{FACIAL_ANGLE_SPECS.length} angles)
-                </button>
-              )}
             </div>
           )}
         </div>
-
-        {/* Right Side Quality & Privacy Panel */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="fit-card p-5 space-y-4">
-            <h3 className="text-sm font-bold text-[#202124]">
-              Live Frame Quality Gate
-            </h3>
-            <div className="space-y-3 text-xs">
-              {[
-                {
-                  label: "Lighting Exposure",
-                  value: liveQuality ? `${Math.round(liveQuality.brightness)} lum` : "—",
-                  pct: liveQuality
-                    ? Math.max(0, 100 - Math.abs(liveQuality.brightness - 135))
-                    : 0,
-                  ok: liveQuality
-                    ? liveQuality.brightness >= 58 && liveQuality.brightness <= 222
-                    : false,
-                },
-                {
-                  label: "Sharpness (Focus)",
-                  value: liveQuality ? `${Math.round(liveQuality.blurScore)} var` : "—",
-                  pct: liveQuality ? Math.min(100, (liveQuality.blurScore / 180) * 100) : 0,
-                  ok: liveQuality ? liveQuality.blurScore >= 32 : false,
-                },
-                {
-                  label: "Head Stability",
-                  value: liveQuality ? `${liveQuality.stabilityScore}%` : "—",
-                  pct: liveQuality?.stabilityScore ?? 0,
-                  ok: liveQuality ? liveQuality.stabilityScore >= 55 : false,
-                },
-                {
-                  label: "Ring Framing",
-                  value: liveQuality ? `${liveQuality.framingScore}%` : "—",
-                  pct: liveQuality?.framingScore ?? 0,
-                  ok: liveQuality ? liveQuality.framingScore >= 60 : false,
-                },
-              ].map((row) => (
-                <div key={row.label}>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[#5F6368] font-medium">{row.label}</span>
-                    <span
-                      className={`font-semibold ${
-                        !liveQuality
-                          ? "text-[#70757A]"
-                          : row.ok
-                            ? "text-[#137333]"
-                            : "text-[#C5221F]"
-                      }`}
-                    >
-                      {row.value}
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-[#F1F3F4] overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-200"
-                      style={{
-                        width: `${Math.max(4, row.pct)}%`,
-                        backgroundColor: !liveQuality
-                          ? "#DADCE0"
-                          : row.ok
-                            ? "#34A853"
-                            : "#FBBC04",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-[11px] text-[#70757A] leading-relaxed text-justify">
-              Blurry, dim, overexposed, or shaky frames are automatically rejected.
-              Each angle evaluates {FRAMES_PER_ANGLE} valid frames and retains the highest-scoring
-              landmark geometry.
-            </p>
-          </div>
-
-          <div className="fit-card p-5 space-y-2.5 bg-[#F8FAFC]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#137333]">
-              <ShieldCheck className="w-4 h-4" />
-              Zero-Upload Local Privacy
-            </div>
-            <p className="text-xs text-[#5F6368] leading-relaxed text-justify">
-              Video frames are processed strictly inside browser memory. By default,
-              only geometric metrics are saved — raw photos are discarded immediately
-              after extraction.
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

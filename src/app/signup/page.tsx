@@ -108,10 +108,10 @@ export default function SignUpPage() {
             <JawlineLogo size={54} className="shadow-md rounded-[18px]" />
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#202124]">
-                Create your ChadCheck account
+                Create Account
               </h1>
-              <p className="text-sm text-[#5F6368] mt-1">
-                100% local, privacy-first aesthetic & physique analytics
+              <p className="text-xs text-[#5F6368] mt-0.5">
+                Get started with ChadCheck
               </p>
             </div>
           </Link>

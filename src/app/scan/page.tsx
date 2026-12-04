@@ -20,18 +20,12 @@ function ScanCentreInner() {
   }, [searchParams]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#202124]">
-            Scan Centre
-          </h1>
-          <p className="text-sm text-[#5F6368] mt-0.5">
-            Real-time in-browser computer vision powered by MediaPipe WASM.
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-[#202124]">
+          Scan Centre
+        </h1>
 
-        {/* Mode Pill Switcher */}
         <div className="inline-flex p-1 rounded-full bg-white border border-[#E8EAED] shadow-2xs self-start">
           <button
             type="button"
@@ -43,7 +37,7 @@ function ScanCentreInner() {
             }`}
           >
             <ScanFace className="w-4 h-4" />
-            Facial Scan (7 Angles)
+            Facial (7 Views)
           </button>
           <button
             type="button"
@@ -55,7 +49,7 @@ function ScanCentreInner() {
             }`}
           >
             <Activity className="w-4 h-4" />
-            Physique Scan (3 Poses)
+            Physique (3 Views)
           </button>
         </div>
       </div>
@@ -70,7 +64,7 @@ export default function ScanCentrePage() {
     <Suspense
       fallback={
         <div className="fit-card p-10 text-center text-sm text-[#70757A]">
-          Loading Scan Centre...
+          Loading...
         </div>
       }
     >

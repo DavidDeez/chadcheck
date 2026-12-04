@@ -166,11 +166,8 @@ export default function FullRatingPage() {
         <div>
           <CategoryPill category="overall" label="Full Combined Rating (Facial + Physique)" />
           <h1 className="text-2xl font-bold tracking-tight text-[#202124] mt-1.5">
-            Full Aesthetic & Physique Rating
+            Full Rating
           </h1>
-          <p className="text-sm text-[#5F6368] mt-0.5">
-            Unified 2-decimal composite combining facial geometry, upper-body physique, and posture alignment.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

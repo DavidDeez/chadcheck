@@ -67,10 +67,10 @@ export default function LoginPage() {
             <JawlineLogo size={56} className="shadow-md rounded-[18px]" />
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#202124]">
-                Welcome back to ChadCheck
+                ChadCheck
               </h1>
-              <p className="text-sm text-[#5F6368] mt-1">
-                Sign in to access your local scans, 10-tier ratings & progress
+              <p className="text-xs text-[#5F6368] mt-0.5">
+                Sign in to your account
               </p>
             </div>
           </Link>

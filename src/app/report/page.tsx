@@ -20,6 +20,7 @@ import { renderShareableCardDataUrl } from "@/lib/export/shareCard";
 
 export default function FullReportPage() {
   const {
+    isAdmin,
     profile,
     latestFacialScan,
     latestPhysiqueScan,
@@ -91,8 +92,8 @@ export default function FullReportPage() {
               ? `${profile.displayName}'s Aesthetic & Physique Report`
               : "Aesthetic & Physique Report"}
           </h1>
-          <p className="text-sm text-[#5F6368] mt-0.5">
-            Generated locally on {new Date().toLocaleDateString()} · Zero external servers
+          <p className="text-xs text-[#70757A] mt-0.5">
+            {new Date().toLocaleDateString()}
           </p>
         </div>
 
@@ -201,26 +202,29 @@ export default function FullReportPage() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-[#202124]">
-                  Personalized Recommendations
+                  Action Plan
                 </h2>
-                <p className="text-xs text-[#70757A]">
-                  Source:{" "}
-                  {insights.source === "ollama"
-                    ? `Local Ollama (${insights.modelName})`
-                    : "Deterministic Local Coach"}
-                </p>
+                {isAdmin && (
+                  <p className="text-xs text-[#70757A]">
+                    {insights.source === "ollama"
+                      ? `Ollama (${insights.modelName})`
+                      : "Deterministic"}
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                disabled={refreshingInsights}
-                onClick={refreshInsights}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F3F4] text-xs font-semibold text-[#3C4043] hover:bg-[#E8EAED] cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${refreshingInsights ? "animate-spin" : ""}`}
-                />
-                Regenerate
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={refreshingInsights}
+                  onClick={refreshInsights}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F3F4] text-xs font-semibold text-[#3C4043] hover:bg-[#E8EAED] cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${refreshingInsights ? "animate-spin" : ""}`}
+                  />
+                  Regenerate
+                </button>
+              )}
             </div>
 
             <p className="text-sm text-[#3C4043] leading-relaxed bg-[#F8FAFC] p-4 rounded-2xl border border-[#E8EAED] text-justify">
@@ -390,13 +394,13 @@ export default function FullReportPage() {
         </section>
       )}
 
-      <div className="flex items-center gap-2 text-xs text-[#70757A] px-2">
-        <ShieldCheck className="w-4 h-4 text-[#34A853] shrink-0" />
-        <span>
-          All calculations are local estimates based on computer vision and manual
-          entries. Aesthetic tiers are subjective and for personal entertainment/tracking only.
-        </span>
-      </div>
+      {/* Footer */}
+      {isAdmin && (
+        <div className="flex items-center gap-2 text-xs text-[#70757A] px-2">
+          <ShieldCheck className="w-4 h-4 text-[#34A853] shrink-0" />
+          <span>Admin mode active.</span>
+        </div>
+      )}
     </div>
   );
 }

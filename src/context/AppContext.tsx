@@ -49,6 +49,25 @@ import {
   logInLocalAccount,
   signUpLocalAccount,
 } from "@/lib/storage/auth";
+import {
+  getSupabaseClient,
+  isAdminEmail,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+import {
+  deleteCloudFacialScan,
+  deleteCloudMeasurement,
+  deleteCloudPhysiqueScan,
+  fetchCloudFacialScans,
+  fetchCloudMeasurements,
+  fetchCloudPhysiqueScans,
+  fetchCloudProfile,
+  insertCloudFacialScan,
+  insertCloudMeasurement,
+  insertCloudPhysiqueScan,
+  upsertCloudProfile,
+  wipeCloudUserData,
+} from "@/lib/supabase/repository";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 import { generateDeterministicInsights } from "@/lib/ai/deterministic";
 import { generateAIInsights } from "@/lib/ai/ollama";
@@ -56,6 +75,8 @@ import { generateAIInsights } from "@/lib/ai/ollama";
 interface AppContextValue {
   hydrated: boolean;
   session: AuthSession | null;
+  isAdmin: boolean;
+  supabaseActive: boolean;
   profile: UserProfile | null;
   facialScans: FacialScanResult[];
   physiqueScans: PhysiqueScanResult[];
@@ -83,7 +104,7 @@ interface AppContextValue {
     password: string;
     remember?: boolean;
   }) => Promise<void>;
-  logOut: () => void;
+  logOut: () => Promise<void>;
   continueAsGuest: () => Promise<void>;
   updateProfile: (profile: UserProfile) => Promise<void>;
   addFacialScan: (scan: FacialScanResult) => Promise<void>;
@@ -117,36 +138,89 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [refreshingInsights, setRefreshingInsights] = useState(false);
 
-  const loadForAccount = useCallback(async (activeSess: AuthSession | null) => {
-    try {
-      const loadedSettings = loadSettings();
-      setSettings(loadedSettings);
-      setSession(activeSess);
+  const supabaseActive = isSupabaseConfigured();
+  const isAdmin = isAdminEmail(session?.email);
 
-      const acctId = activeSess?.accountId;
-      const [prof, fScans, pScans, mLogs] = await Promise.all([
-        getPrimaryProfile(acctId),
-        getAllFacialScans(acctId),
-        getAllPhysiqueScans(acctId),
-        getAllManualMeasurements(),
-      ]);
-      setProfile(prof);
-      setFacialScans(fScans);
-      setPhysiqueScans(pScans);
-      setManualMeasurements(mLogs);
-      if (activeSess && !prof) {
-        setOnboardingOpen(true);
-      } else {
-        setOnboardingOpen(false);
+  const loadForAccount = useCallback(
+    async (activeSess: AuthSession | null) => {
+      try {
+        const loadedSettings = loadSettings();
+        setSettings(loadedSettings);
+        setSession(activeSess);
+
+        if (!activeSess) {
+          setProfile(null);
+          setFacialScans([]);
+          setPhysiqueScans([]);
+          setManualMeasurements([]);
+          setOnboardingOpen(false);
+          return;
+        }
+
+        const acctId = activeSess.accountId;
+
+        if (supabaseActive && !activeSess.isGuest) {
+          // Load from Supabase PostgreSQL first, mirror to IndexedDB
+          const [cProf, cFacial, cPhysique, cMeas] = await Promise.all([
+            fetchCloudProfile(acctId),
+            fetchCloudFacialScans(acctId),
+            fetchCloudPhysiqueScans(acctId),
+            fetchCloudMeasurements(acctId),
+          ]);
+          const localProf = cProf ?? (await getPrimaryProfile(acctId));
+          setProfile(localProf);
+          setFacialScans(cFacial);
+          setPhysiqueScans(cPhysique);
+          setManualMeasurements(cMeas);
+          setOnboardingOpen(!localProf);
+          return;
+        }
+
+        const [prof, fScans, pScans, mLogs] = await Promise.all([
+          getPrimaryProfile(acctId),
+          getAllFacialScans(acctId),
+          getAllPhysiqueScans(acctId),
+          getAllManualMeasurements(),
+        ]);
+        setProfile(prof);
+        setFacialScans(fScans);
+        setPhysiqueScans(pScans);
+        setManualMeasurements(mLogs);
+        setOnboardingOpen(!prof);
+      } catch (err) {
+        console.error("[ChadCheck] Hydration error:", err);
+      } finally {
+        setHydrated(true);
       }
-    } catch (err) {
-      console.error("[ChadCheck] Local DB hydration warning:", err);
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
+    },
+    [supabaseActive]
+  );
 
   const loadAll = useCallback(async () => {
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        const {
+          data: { session: sbSession },
+        } = await sb.auth.getSession();
+        if (sbSession?.user) {
+          const authSess: AuthSession = {
+            accountId: sbSession.user.id,
+            email: sbSession.user.email ?? "",
+            displayName:
+              (sbSession.user.user_metadata?.display_name as string) ||
+              sbSession.user.email?.split("@")[0] ||
+              "User",
+            isGuest: false,
+            signedInAt: new Date().toISOString(),
+          };
+          await loadForAccount(authSess);
+          return;
+        }
+      } catch {
+        // Fall back to local session check
+      }
+    }
     const active = getActiveSession();
     await loadForAccount(active);
   }, [loadForAccount]);
@@ -237,12 +311,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       heightCm: number;
       weightKg?: number;
     }) => {
+      const sb = getSupabaseClient();
+      const now = new Date().toISOString();
+
+      if (sb) {
+        const { data, error } = await sb.auth.signUp({
+          email: params.email.trim().toLowerCase(),
+          password: params.password,
+          options: {
+            data: { display_name: params.displayName.trim() },
+          },
+        });
+        if (error) throw new Error(error.message);
+        if (!data.user) {
+          throw new Error(
+            "Account created. Please check your email to confirm your address before logging in."
+          );
+        }
+        if (!data.session) {
+          throw new Error(
+            "Verification email sent! Please confirm your email, then log in."
+          );
+        }
+
+        const newProfile: UserProfile = {
+          id: data.user.id,
+          displayName: params.displayName.trim(),
+          age: Math.round(params.age),
+          heightCm: Math.round(params.heightCm * 10) / 10,
+          weightKg: params.weightKg,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const initialMeas: ManualMeasurementEntry = {
+          id: `meas_${Date.now()}`,
+          recordedAt: now,
+          heightCm: newProfile.heightCm,
+          weightKg: newProfile.weightKg,
+          notes: "Initial baseline",
+        };
+        await Promise.all([
+          upsertCloudProfile(newProfile),
+          insertCloudMeasurement(data.user.id, initialMeas),
+          saveProfile(newProfile),
+          saveManualMeasurement(initialMeas),
+        ]);
+
+        const newSession: AuthSession = {
+          accountId: data.user.id,
+          email: data.user.email ?? params.email.trim().toLowerCase(),
+          displayName: newProfile.displayName,
+          isGuest: false,
+          signedInAt: now,
+        };
+        setCustomInsights(null);
+        await loadForAccount(newSession);
+        return;
+      }
+
+      // Local fallback when Supabase env vars are not configured
       const newSession = await signUpLocalAccount({
         displayName: params.displayName,
         email: params.email,
         password: params.password,
       });
-      const now = new Date().toISOString();
       const newProfile: UserProfile = {
         id: newSession.accountId,
         displayName: params.displayName.trim(),
@@ -258,7 +390,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         recordedAt: now,
         heightCm: newProfile.heightCm,
         weightKg: newProfile.weightKg,
-        notes: "Initial sign-up baseline",
+        notes: "Initial baseline",
       });
       setCustomInsights(null);
       await loadForAccount(newSession);
@@ -268,6 +400,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logIn = useCallback(
     async (params: { email: string; password: string; remember?: boolean }) => {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { data, error } = await sb.auth.signInWithPassword({
+          email: params.email.trim().toLowerCase(),
+          password: params.password,
+        });
+        if (error) throw new Error(error.message);
+        if (!data.user) throw new Error("Sign in failed. Please try again.");
+        const loggedIn: AuthSession = {
+          accountId: data.user.id,
+          email: data.user.email ?? params.email.trim().toLowerCase(),
+          displayName:
+            (data.user.user_metadata?.display_name as string) ||
+            data.user.email?.split("@")[0] ||
+            "User",
+          isGuest: false,
+          signedInAt: new Date().toISOString(),
+        };
+        setCustomInsights(null);
+        await loadForAccount(loggedIn);
+        return;
+      }
+
       const loggedIn = await logInLocalAccount(params);
       setCustomInsights(null);
       await loadForAccount(loggedIn);
@@ -275,12 +430,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [loadForAccount]
   );
 
-  const logOut = useCallback(() => {
+  const logOut = useCallback(async () => {
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.auth.signOut().catch(() => {});
+    }
     clearSession();
     setSession(null);
     setProfile(null);
     setFacialScans([]);
     setPhysiqueScans([]);
+    setManualMeasurements([]);
     setCustomInsights(null);
     setOnboardingOpen(false);
   }, []);
@@ -298,52 +458,102 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id: session?.accountId ?? next.id ?? "primary_local_user",
       };
       await saveProfile(scoped);
+      if (supabaseActive && session && !session.isGuest) {
+        await upsertCloudProfile(scoped);
+      }
       setProfile(scoped);
       setOnboardingOpen(false);
       setCustomInsights(null);
     },
-    [session?.accountId]
+    [session, supabaseActive]
   );
 
-  const addFacialScan = useCallback(async (scan: FacialScanResult) => {
-    await saveFacialScan(scan);
-    setFacialScans((prev) => [scan, ...prev.filter((s) => s.id !== scan.id)]);
-    setCustomInsights(null);
-  }, []);
+  const addFacialScan = useCallback(
+    async (scan: FacialScanResult) => {
+      const scoped: FacialScanResult = {
+        ...scan,
+        profileId: session?.accountId ?? scan.profileId,
+      };
+      await saveFacialScan(scoped);
+      if (supabaseActive && session && !session.isGuest) {
+        await insertCloudFacialScan(session.accountId, scoped);
+      }
+      setFacialScans((prev) => [
+        scoped,
+        ...prev.filter((s) => s.id !== scoped.id),
+      ]);
+      setCustomInsights(null);
+    },
+    [session, supabaseActive]
+  );
 
-  const removeFacialScan = useCallback(async (id: string) => {
-    await deleteFacialScan(id);
-    setFacialScans((prev) => prev.filter((s) => s.id !== id));
-    setCustomInsights(null);
-  }, []);
+  const removeFacialScan = useCallback(
+    async (id: string) => {
+      await deleteFacialScan(id);
+      if (supabaseActive && session && !session.isGuest) {
+        await deleteCloudFacialScan(session.accountId, id);
+      }
+      setFacialScans((prev) => prev.filter((s) => s.id !== id));
+      setCustomInsights(null);
+    },
+    [session, supabaseActive]
+  );
 
-  const addPhysiqueScan = useCallback(async (scan: PhysiqueScanResult) => {
-    await savePhysiqueScan(scan);
-    setPhysiqueScans((prev) => [scan, ...prev.filter((s) => s.id !== scan.id)]);
-    setCustomInsights(null);
-  }, []);
+  const addPhysiqueScan = useCallback(
+    async (scan: PhysiqueScanResult) => {
+      const scoped: PhysiqueScanResult = {
+        ...scan,
+        profileId: session?.accountId ?? scan.profileId,
+      };
+      await savePhysiqueScan(scoped);
+      if (supabaseActive && session && !session.isGuest) {
+        await insertCloudPhysiqueScan(session.accountId, scoped);
+      }
+      setPhysiqueScans((prev) => [
+        scoped,
+        ...prev.filter((s) => s.id !== scoped.id),
+      ]);
+      setCustomInsights(null);
+    },
+    [session, supabaseActive]
+  );
 
-  const removePhysiqueScan = useCallback(async (id: string) => {
-    await deletePhysiqueScan(id);
-    setPhysiqueScans((prev) => prev.filter((s) => s.id !== id));
-    setCustomInsights(null);
-  }, []);
+  const removePhysiqueScan = useCallback(
+    async (id: string) => {
+      await deletePhysiqueScan(id);
+      if (supabaseActive && session && !session.isGuest) {
+        await deleteCloudPhysiqueScan(session.accountId, id);
+      }
+      setPhysiqueScans((prev) => prev.filter((s) => s.id !== id));
+      setCustomInsights(null);
+    },
+    [session, supabaseActive]
+  );
 
   const addManualMeasurement = useCallback(
     async (entry: ManualMeasurementEntry) => {
       await saveManualMeasurement(entry);
+      if (supabaseActive && session && !session.isGuest) {
+        await insertCloudMeasurement(session.accountId, entry);
+      }
       setManualMeasurements((prev) => [
         entry,
         ...prev.filter((m) => m.id !== entry.id),
       ]);
     },
-    []
+    [session, supabaseActive]
   );
 
-  const removeManualMeasurement = useCallback(async (id: string) => {
-    await deleteManualMeasurement(id);
-    setManualMeasurements((prev) => prev.filter((m) => m.id !== id));
-  }, []);
+  const removeManualMeasurement = useCallback(
+    async (id: string) => {
+      await deleteManualMeasurement(id);
+      if (supabaseActive && session && !session.isGuest) {
+        await deleteCloudMeasurement(session.accountId, id);
+      }
+      setManualMeasurements((prev) => prev.filter((m) => m.id !== id));
+    },
+    [session, supabaseActive]
+  );
 
   const updateSettings = useCallback((next: AppSettings) => {
     saveSettings(next);
@@ -362,6 +572,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteAllData = useCallback(async () => {
+    if (supabaseActive && session && !session.isGuest) {
+      await wipeCloudUserData(session.accountId).catch(() => {});
+      const sb = getSupabaseClient();
+      if (sb) await sb.auth.signOut().catch(() => {});
+    }
     await wipeAllLocalData();
     clearPreferences();
     clearAllAccounts();
@@ -373,13 +588,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSettings(DEFAULT_SETTINGS);
     setCustomInsights(null);
     setOnboardingOpen(false);
-  }, []);
+  }, [session, supabaseActive]);
 
   return (
     <AppContext.Provider
       value={{
         hydrated,
         session,
+        isAdmin,
+        supabaseActive,
         profile,
         facialScans,
         physiqueScans,

@@ -124,7 +124,7 @@ function isActiveRoute(pathname: string, href: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  const { hydrated, session, profile, overallSummary, logOut } = useApp();
+  const { hydrated, session, isAdmin, profile, overallSummary, logOut } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const cleanPath = pathname.replace(/\/$/, "") || "/";
@@ -160,8 +160,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const handleSignOut = () => {
-    logOut();
+  const handleSignOut = async () => {
+    await logOut();
     setMobileMenuOpen(false);
     router.replace("/login");
   };
@@ -218,8 +218,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     .toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[#202124] truncate group-hover:text-[#1A73E8]">
-                    {profile?.displayName ?? session.displayName}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-[#202124] truncate group-hover:text-[#1A73E8]">
+                      {profile?.displayName ?? session.displayName}
+                    </span>
+                    {isAdmin && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#F3E8FD] text-[#8E24AA] text-[9px] font-bold uppercase shrink-0">
+                        Admin
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-[#70757A] truncate">
                     {session.email}
