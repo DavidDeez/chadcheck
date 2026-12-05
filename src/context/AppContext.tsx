@@ -227,7 +227,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const {
+      data: { subscription },
+    } = sb.auth.onAuthStateChange((_event, sbSession) => {
+      if (sbSession?.user) {
+        const authSess: AuthSession = {
+          accountId: sbSession.user.id,
+          email: sbSession.user.email ?? "",
+          displayName:
+            (sbSession.user.user_metadata?.display_name as string) ||
+            sbSession.user.email?.split("@")[0] ||
+            "User",
+          isGuest: false,
+          signedInAt: new Date().toISOString(),
+        };
+        loadForAccount(authSess);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [loadAll, loadForAccount]);
 
   const latestFacialScan = facialScans[0] ?? null;
   const previousFacialScan = facialScans[1] ?? null;
@@ -320,6 +340,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           password: params.password,
           options: {
             data: { display_name: params.displayName.trim() },
+            emailRedirectTo:
+              typeof window !== "undefined" ? window.location.origin : undefined,
           },
         });
         if (error) throw new Error(error.message);
