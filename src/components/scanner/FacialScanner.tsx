@@ -6,6 +6,8 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Flashlight,
+  FlashlightOff,
   ImagePlus,
   Maximize2,
   Minimize2,
@@ -39,7 +41,7 @@ import { drawFaceScanOverlay } from "@/lib/cv/overlay";
 import { computeFacialAnalysis } from "@/lib/cv/facialMetrics";
 import { useApp } from "@/context/AppContext";
 
-const FRAMES_PER_ANGLE = 5;
+const FRAMES_PER_ANGLE = 3;
 
 interface BufferedFrame {
   landmarks: NormalizedLandmark[];
@@ -67,6 +69,8 @@ export function FacialScanner() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [delegateUsed, setDelegateUsed] = useState<"GPU" | "CPU">("GPU");
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [torchEnabled, setTorchEnabled] = useState(false);
+  const [hasHardwareTorch, setHasHardwareTorch] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
@@ -113,6 +117,38 @@ export function FacialScanner() {
     storeThumbRef.current = settings.privacy.storeScanThumbnails;
   }, [settings.privacy.storeScanThumbnails]);
 
+  const applyTorchToStream = useCallback(
+    async (stream: MediaStream | null, enabled: boolean) => {
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      if (!track) return;
+      try {
+        const caps =
+          typeof track.getCapabilities === "function"
+            ? (track.getCapabilities() as MediaTrackCapabilities & {
+                torch?: boolean;
+              })
+            : null;
+        const supported = Boolean(caps && caps.torch);
+        setHasHardwareTorch(supported);
+        if (supported) {
+          await track.applyConstraints({
+            advanced: [{ torch: enabled } as MediaTrackConstraintSet],
+          });
+        }
+      } catch {
+        setHasHardwareTorch(false);
+      }
+    },
+    []
+  );
+
+  const toggleTorch = useCallback(async () => {
+    const next = !torchEnabled;
+    setTorchEnabled(next);
+    await applyTorchToStream(streamRef.current, next);
+  }, [applyTorchToStream, torchEnabled]);
+
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -125,6 +161,7 @@ export function FacialScanner() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    setHasHardwareTorch(false);
   }, []);
 
   useEffect(() => {
@@ -271,6 +308,7 @@ export function FacialScanner() {
           audio: false,
         });
         streamRef.current = stream;
+        await applyTorchToStream(stream, torchEnabled);
 
         const video = videoRef.current;
         if (!video) throw new Error("Camera view unavailable.");
@@ -281,6 +319,8 @@ export function FacialScanner() {
         setStatusMsg("Scanner active");
 
         let lastUiUpdate = 0;
+        let lastQualityEval = 0;
+        let cachedImageQ = { brightness: 130, blurScore: 100, warnings: [] as string[] };
         let lastVideoTime = -1;
 
         const loop = (now: number) => {
@@ -334,7 +374,11 @@ export function FacialScanner() {
                 const pose = estimateHeadPose(matrixData, rawLms);
                 const { aligned, hint } = evaluatePoseAlignment(pose, spec);
                 const framing = evaluateFaceFraming(rawLms);
-                const imageQ = evaluateImageQuality(vid, framing.roi);
+                // Throttle pixel quality check to ~8Hz so mobile camera FPS stays fast
+                if (now - lastQualityEval > 125) {
+                  lastQualityEval = now;
+                  cachedImageQ = evaluateImageQuality(vid, framing.roi);
+                }
                 const stability = computeLandmarkStability(
                   rawLms,
                   prevLandmarksRef.current,
@@ -343,7 +387,7 @@ export function FacialScanner() {
                 prevLandmarksRef.current = rawLms;
 
                 const quality = combineFrameQuality(
-                  imageQ,
+                  cachedImageQ,
                   stability,
                   framing.framingScore,
                   framing.warnings
@@ -363,14 +407,14 @@ export function FacialScanner() {
 
                 const frameValid =
                   aligned &&
-                  quality.brightness >= 55 &&
-                  quality.brightness <= 225 &&
-                  quality.blurScore >= 30 &&
-                  quality.stabilityScore >= 55 &&
-                  quality.framingScore >= 60;
+                  quality.brightness >= 42 &&
+                  quality.brightness <= 232 &&
+                  quality.blurScore >= 18 &&
+                  quality.stabilityScore >= 40 &&
+                  quality.framingScore >= 45;
 
                 if (frameValid) {
-                  if (now - lastCaptureTsRef.current >= 160) {
+                  if (now - lastCaptureTsRef.current >= 95) {
                     lastCaptureTsRef.current = now;
                     frameBufferRef.current.push({
                       landmarks: cleanLms,
@@ -378,8 +422,9 @@ export function FacialScanner() {
                       pose,
                     });
                   }
-                } else if (!aligned) {
-                  frameBufferRef.current = [];
+                } else if (!aligned && frameBufferRef.current.length > 0) {
+                  // Gentle decay instead of resetting all progress on a brief wobble
+                  frameBufferRef.current.pop();
                 }
 
                 const progress = Math.min(
@@ -461,7 +506,7 @@ export function FacialScanner() {
         setStatus("error");
       }
     },
-    [facingMode, finalizeScan, stopCamera]
+    [applyTorchToStream, facingMode, finalizeScan, stopCamera, torchEnabled]
   );
 
   /**
@@ -639,6 +684,27 @@ export function FacialScanner() {
 
             {status === "scanning" && (
               <>
+                <button
+                  type="button"
+                  onClick={toggleTorch}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                    torchEnabled
+                      ? "bg-[#FBBC04] text-[#202124]"
+                      : "bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED]"
+                  }`}
+                  title={
+                    hasHardwareTorch
+                      ? "Toggle camera flashlight"
+                      : "Toggle screen fill light"
+                  }
+                >
+                  {torchEnabled ? (
+                    <Flashlight className="w-3.5 h-3.5" />
+                  ) : (
+                    <FlashlightOff className="w-3.5 h-3.5" />
+                  )}
+                  <span>{torchEnabled ? "Light On" : "Light"}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -822,6 +888,14 @@ export function FacialScanner() {
                 }`}
               />
 
+              {/* Front Screen Fill-Light Ring when Light is enabled without rear LED */}
+              {status === "scanning" && torchEnabled && !hasHardwareTorch && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 rounded-3xl border-[18px] border-white/90 shadow-[inset_0_0_50px_rgba(255,255,255,0.85)]"
+                />
+              )}
+
               {status === "scanning" && (
                 <>
                   <div className="absolute top-3 inset-x-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -908,6 +982,24 @@ export function FacialScanner() {
                       <h3 className="text-lg font-bold text-[#202124]">
                         7-Angle Facial Scan
                       </h3>
+                      <button
+                        type="button"
+                        onClick={toggleTorch}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                          torchEnabled
+                            ? "bg-[#FBBC04]/20 border-[#FBBC04] text-[#FCD34D]"
+                            : "bg-white/[0.06] border-white/15 text-[#CBD5E1] hover:border-white/30"
+                        }`}
+                      >
+                        {torchEnabled ? (
+                          <Flashlight className="w-3.5 h-3.5" />
+                        ) : (
+                          <FlashlightOff className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          Flashlight / Fill Light: {torchEnabled ? "ON" : "OFF"}
+                        </span>
+                      </button>
                       <div className="flex flex-wrap items-center justify-center gap-3">
                         <button
                           type="button"

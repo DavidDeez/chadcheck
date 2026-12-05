@@ -7,6 +7,8 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Flashlight,
+  FlashlightOff,
   ImagePlus,
   Maximize2,
   Minimize2,
@@ -62,7 +64,7 @@ const PHYSIQUE_STEPS: PhysiqueAngleSpec[] = [
   },
 ];
 
-const FRAMES_PER_POSE = 6;
+const FRAMES_PER_POSE = 3;
 
 interface BufferedPose {
   landmarks: NormalizedLandmark[];
@@ -90,6 +92,8 @@ export function PhysiqueScanner() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [delegateUsed, setDelegateUsed] = useState<"GPU" | "CPU">("GPU");
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [torchEnabled, setTorchEnabled] = useState(false);
+  const [hasHardwareTorch, setHasHardwareTorch] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
@@ -156,6 +160,38 @@ export function PhysiqueScanner() {
     [clearCountdown]
   );
 
+  const applyTorchToStream = useCallback(
+    async (stream: MediaStream | null, enabled: boolean) => {
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      if (!track) return;
+      try {
+        const caps =
+          typeof track.getCapabilities === "function"
+            ? (track.getCapabilities() as MediaTrackCapabilities & {
+                torch?: boolean;
+              })
+            : null;
+        const supported = Boolean(caps && caps.torch);
+        setHasHardwareTorch(supported);
+        if (supported) {
+          await track.applyConstraints({
+            advanced: [{ torch: enabled } as MediaTrackConstraintSet],
+          });
+        }
+      } catch {
+        setHasHardwareTorch(false);
+      }
+    },
+    []
+  );
+
+  const toggleTorch = useCallback(async () => {
+    const next = !torchEnabled;
+    setTorchEnabled(next);
+    await applyTorchToStream(streamRef.current, next);
+  }, [applyTorchToStream, torchEnabled]);
+
   const stopCamera = useCallback(() => {
     clearCountdown();
     if (rafRef.current !== null) {
@@ -169,6 +205,7 @@ export function PhysiqueScanner() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    setHasHardwareTorch(false);
   }, [clearCountdown]);
 
   useEffect(() => {
@@ -355,6 +392,7 @@ export function PhysiqueScanner() {
           audio: false,
         });
         streamRef.current = stream;
+        await applyTorchToStream(stream, torchEnabled);
 
         const video = videoRef.current;
         if (!video) throw new Error("Camera view unavailable.");
@@ -363,9 +401,11 @@ export function PhysiqueScanner() {
 
         setStatus("scanning");
         setStatusMsg("Scanner active");
-        triggerStepCountdown(4);
+        triggerStepCountdown(2);
 
         let lastUiUpdate = 0;
+        let lastQualityEval = 0;
+        let cachedImgQ = { brightness: 130, blurScore: 100, warnings: [] as string[] };
         let lastVideoTime = -1;
 
         const loop = (now: number) => {
@@ -412,7 +452,10 @@ export function PhysiqueScanner() {
                 }
               } else {
                 const vis = evaluateUpperBodyVisibility(rawLms, spec.id);
-                const imgQ = evaluateImageQuality(vid);
+                if (now - lastQualityEval > 130) {
+                  lastQualityEval = now;
+                  cachedImgQ = evaluateImageQuality(vid);
+                }
                 const stability = computeLandmarkStability(
                   rawLms,
                   prevLandmarksRef.current,
@@ -421,7 +464,7 @@ export function PhysiqueScanner() {
                 prevLandmarksRef.current = rawLms;
 
                 const quality = combineFrameQuality(
-                  imgQ,
+                  cachedImgQ,
                   stability,
                   vis.framingScore,
                   vis.warnings
@@ -438,15 +481,15 @@ export function PhysiqueScanner() {
                 const readyToSample =
                   countdownRef.current <= 0 &&
                   vis.ok &&
-                  quality.brightness >= 50 &&
-                  quality.brightness <= 228 &&
-                  quality.stabilityScore >= 55;
+                  quality.brightness >= 42 &&
+                  quality.brightness <= 232 &&
+                  quality.stabilityScore >= 40;
 
-                if (readyToSample && now - lastSampleTsRef.current >= 160) {
+                if (readyToSample && now - lastSampleTsRef.current >= 100) {
                   lastSampleTsRef.current = now;
                   bufferRef.current.push({ landmarks: cleanLms, quality });
-                } else if (!vis.ok) {
-                  bufferRef.current = [];
+                } else if (!vis.ok && bufferRef.current.length > 0) {
+                  bufferRef.current.pop();
                 }
 
                 const prog = Math.min(
@@ -528,7 +571,7 @@ export function PhysiqueScanner() {
         setStatus("error");
       }
     },
-    [facingMode, finalizeScan, stopCamera, triggerStepCountdown]
+    [applyTorchToStream, facingMode, finalizeScan, stopCamera, torchEnabled, triggerStepCountdown]
   );
 
   /**
@@ -698,6 +741,22 @@ export function PhysiqueScanner() {
 
             {status === "scanning" && (
               <>
+                <button
+                  type="button"
+                  onClick={toggleTorch}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                    torchEnabled
+                      ? "bg-[#FBBC04] text-[#202124]"
+                      : "bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED]"
+                  }`}
+                >
+                  {torchEnabled ? (
+                    <Flashlight className="w-3.5 h-3.5" />
+                  ) : (
+                    <FlashlightOff className="w-3.5 h-3.5" />
+                  )}
+                  <span>{torchEnabled ? "Light On" : "Light"}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => triggerStepCountdown(5)}
@@ -885,6 +944,13 @@ export function PhysiqueScanner() {
               }`}
             />
 
+            {status === "scanning" && torchEnabled && !hasHardwareTorch && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 rounded-3xl border-[18px] border-white/90 shadow-[inset_0_0_50px_rgba(255,255,255,0.85)]"
+              />
+            )}
+
             {status === "scanning" && (
               <>
                 <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2 pointer-events-none">
@@ -979,6 +1045,24 @@ export function PhysiqueScanner() {
                     <h3 className="text-lg font-bold text-[#202124]">
                       3-Angle Physique Scan
                     </h3>
+                    <button
+                      type="button"
+                      onClick={toggleTorch}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                        torchEnabled
+                          ? "bg-[#FBBC04]/20 border-[#FBBC04] text-[#FCD34D]"
+                          : "bg-white/[0.06] border-white/15 text-[#CBD5E1] hover:border-white/30"
+                      }`}
+                    >
+                      {torchEnabled ? (
+                        <Flashlight className="w-3.5 h-3.5" />
+                      ) : (
+                        <FlashlightOff className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        Flashlight / Fill Light: {torchEnabled ? "ON" : "OFF"}
+                      </span>
+                    </button>
                     <div className="flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
