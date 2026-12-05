@@ -37,6 +37,11 @@ import {
 import { drawPoseScanOverlay } from "@/lib/cv/overlay";
 import { computePhysiqueAnalysis } from "@/lib/cv/physiqueMetrics";
 import { speakCoach, stopVoiceCoach } from "@/lib/cv/voice";
+import {
+  blendPhysiqueScoresWithVision,
+  captureAnalysisFrame,
+  requestVisionAnalysis,
+} from "@/lib/ai/vision";
 import { useApp } from "@/context/AppContext";
 
 interface PhysiqueAngleSpec {
@@ -127,6 +132,9 @@ export function PhysiqueScanner() {
   >({});
   const mirrorRef = useRef(true);
   const voiceRef = useRef(true);
+  const visionFramesRef = useRef<Partial<Record<PhysiqueCaptureAngle, string>>>(
+    {}
+  );
 
   useEffect(() => {
     voiceRef.current = voiceEnabled;
@@ -262,6 +270,38 @@ export function PhysiqueScanner() {
             Math.max(1, list.length)
         );
 
+        let finalScores = analysis.scores;
+        let visionReview = undefined;
+
+        const visionImages: { angle: string; dataUrl: string }[] = [];
+        for (const a of ["front", "side", "back"] as PhysiqueCaptureAngle[]) {
+          const dataUrl = visionFramesRef.current[a];
+          if (dataUrl) visionImages.push({ angle: a, dataUrl });
+        }
+
+        if (visionImages.length > 0) {
+          setStatusMsg("Running Vision AI visual assessment...");
+          const rawReview = await requestVisionAnalysis({
+            mode: "physique",
+            images: visionImages,
+            geometrySummary: {
+              physiquePresentation: analysis.scores.physiquePresentation,
+              vTaper: analysis.scores.vTaper,
+              posture: analysis.scores.posture,
+              upperBodySymmetry: analysis.scores.upperBodySymmetry,
+            },
+          });
+          if (rawReview) {
+            const blended = blendPhysiqueScoresWithVision(
+              analysis.scores,
+              rawReview
+            );
+            finalScores = blended.scores;
+            visionReview = blended.review;
+          }
+        }
+        visionFramesRef.current = {};
+
         const result: PhysiqueScanResult = {
           id: `pscan_${Date.now()}`,
           profileId: activeProfile.id,
@@ -278,7 +318,8 @@ export function PhysiqueScanner() {
           metrics: analysis.metrics,
           postureMetrics: analysis.postureMetrics,
           heightNormalizedMetrics: analysis.heightNormalizedMetrics,
-          scores: analysis.scores,
+          scores: finalScores,
+          visionReview,
         };
 
         await addPhysiqueScan(result);
@@ -300,6 +341,11 @@ export function PhysiqueScanner() {
     const pose = latestLivePoseRef.current;
     if (!pose) return;
     const spec = PHYSIQUE_STEPS[stepIdxRef.current];
+    const vid = videoRef.current;
+    if (vid) {
+      const frameUrl = captureAnalysisFrame(vid);
+      if (frameUrl) visionFramesRef.current[spec.id] = frameUrl;
+    }
     const captured: CapturedPhysiqueAngle = {
       angle: spec.id,
       capturedAt: new Date().toISOString(),
@@ -381,6 +427,7 @@ export function PhysiqueScanner() {
       setErrorMsg(null);
       setCapturedAngles({});
       capturedRef.current = {};
+      visionFramesRef.current = {};
       setCurrentStepIdx(0);
       stepIdxRef.current = 0;
       bufferRef.current = [];
@@ -531,6 +578,9 @@ export function PhysiqueScanner() {
                       b.quality.overallQuality - a.quality.overallQuality
                   )[0];
 
+                  const frameUrl = captureAnalysisFrame(vid);
+                  if (frameUrl) visionFramesRef.current[spec.id] = frameUrl;
+
                   const captured: CapturedPhysiqueAngle = {
                     angle: spec.id,
                     capturedAt: new Date().toISOString(),
@@ -658,6 +708,9 @@ export function PhysiqueScanner() {
         })),
       };
 
+      const frameUrl = captureAnalysisFrame(img);
+      if (frameUrl) visionFramesRef.current[angle] = frameUrl;
+
       setCapturedAngles((prev) => ({ ...prev, [angle]: captured }));
       setSlotPreviews((prev) => ({ ...prev, [angle]: url }));
     } catch (err) {
@@ -669,6 +722,7 @@ export function PhysiqueScanner() {
   };
 
   const removeSlot = (angle: PhysiqueCaptureAngle) => {
+    delete visionFramesRef.current[angle];
     setCapturedAngles((prev) => {
       const next = { ...prev };
       delete next[angle];

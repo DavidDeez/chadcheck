@@ -1,0 +1,260 @@
+import { NextRequest, NextResponse } from "next/server";
+import type { VisionAIReview, VisionAISubScore } from "@/types";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const FIREWORKS_ENDPOINT =
+  "https://api.fireworks.ai/inference/v1/chat/completions";
+const DEFAULT_VISION_MODEL =
+  "accounts/fireworks/models/qwen2p5-vl-32b-instruct";
+
+interface VisionRequestPayload {
+  mode: "facial" | "physique";
+  images: { angle: string; dataUrl: string }[];
+  geometrySummary?: Record<string, number | string>;
+}
+
+function clampScore(val: unknown, fallback = 70): number {
+  const n = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Number(Math.max(20, Math.min(99, n)).toFixed(2));
+}
+
+function sanitizeStringArray(val: unknown, max = 3): string[] {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function buildSystemPrompt(mode: "facial" | "physique"): string {
+  if (mode === "facial") {
+    return `You are an objective, constructive facial aesthetics & grooming visual analyst.
+You are given 1 to 3 facial scan angles (such as front, three-quarter, or profile) alongside baseline 3D landmark scores.
+Your job is to evaluate visual qualities that 3D landmarks cannot measure:
+1. "Skin Clarity & Texture" (clarity, even tone, under-eye appearance, hydration)
+2. "Facial Leanness & Definition" (cheekbone/jawline soft-tissue definition, low puffiness)
+3. "Hair, Brows & Grooming" (haircut framing, eyebrow density/shape, facial hair neatness)
+4. "Eye Area & Expression" (alertness, framing, symmetry in real lighting)
+5. "Overall Visual Harmony" (how features work together naturally in real life)
+
+Scoring calibration (0.00 to 100.00):
+- 50-62: average baseline with clear grooming/leanness/skin upside
+- 63-74: above average, clean presentation
+- 75-84: strong, well-defined visual aesthetics
+- 85-92: model/standout visual harmony & definition
+- 93+: rare top-percentile aesthetics
+
+Be honest, realistic, encouraging, and practical — never harsh or insulting.
+Return ONLY valid JSON matching this exact schema:
+{
+  "visualScore": 74.5,
+  "subScores": [
+    { "label": "Skin Clarity & Texture", "score": 76, "note": "Short 1-sentence observation" },
+    { "label": "Facial Leanness & Definition", "score": 73, "note": "Short 1-sentence observation" },
+    { "label": "Hair, Brows & Grooming", "score": 78, "note": "Short 1-sentence observation" },
+    { "label": "Eye Area & Expression", "score": 74, "note": "Short 1-sentence observation" },
+    { "label": "Overall Visual Harmony", "score": 75, "note": "Short 1-sentence observation" }
+  ],
+  "summary": "2 concise sentences summarizing visual strengths and biggest aesthetic lever.",
+  "strengths": ["Short strength 1", "Short strength 2"],
+  "improvements": ["Actionable visual improvement 1", "Actionable visual improvement 2", "Actionable visual improvement 3"]
+}`;
+  }
+
+  return `You are an objective, constructive physique & athletic presentation visual analyst.
+You are given 1 to 3 upper-body scan angles (front, side, or back) alongside baseline 3D pose ratios.
+Evaluate visual qualities that 3D skeleton landmarks cannot measure:
+1. "Muscular Definition & Leanness" (visible tone, shoulder/arm separation, midsection leanness)
+2. "V-Taper & Frame Aesthetics" (visual shoulder width relative to waist and torso taper)
+3. "Upper-Body Balance" (chest, deltoid, arm, and back visual proportion)
+4. "Posture & Presence" (upright carriage, shoulder alignment, relaxed athletic stance)
+5. "Overall Visual Harmony" (overall athletic look and balance)
+
+Scoring calibration (0.00 to 100.00):
+- 50-62: untrained or early baseline
+- 63-74: fit / active foundation
+- 75-84: athletic, clearly trained physique
+- 85-92: standout lean & well-proportioned physique
+- 93+: elite aesthetic physique
+
+Be honest, realistic, encouraging, and practical — never harsh or insulting.
+Return ONLY valid JSON matching this exact schema:
+{
+  "visualScore": 74.5,
+  "subScores": [
+    { "label": "Muscular Definition & Leanness", "score": 73, "note": "Short 1-sentence observation" },
+    { "label": "V-Taper & Frame Aesthetics", "score": 77, "note": "Short 1-sentence observation" },
+    { "label": "Upper-Body Balance", "score": 75, "note": "Short 1-sentence observation" },
+    { "label": "Posture & Presence", "score": 76, "note": "Short 1-sentence observation" },
+    { "label": "Overall Visual Harmony", "score": 75, "note": "Short 1-sentence observation" }
+  ],
+  "summary": "2 concise sentences summarizing physique strengths and highest-leverage visual focus.",
+  "strengths": ["Short strength 1", "Short strength 2"],
+  "improvements": ["Actionable training/leanness focus 1", "Actionable focus 2", "Actionable focus 3"]
+}`;
+}
+
+export async function POST(req: NextRequest) {
+  const apiKey = process.env.FIREWORKS_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json({
+      available: false,
+      reason: "FIREWORKS_API_KEY is not configured.",
+    });
+  }
+
+  let body: VisionRequestPayload;
+  try {
+    body = (await req.json()) as VisionRequestPayload;
+  } catch {
+    return NextResponse.json(
+      { available: false, reason: "Invalid JSON payload." },
+      { status: 400 }
+    );
+  }
+
+  const mode = body.mode === "physique" ? "physique" : "facial";
+  const validImages = (body.images ?? [])
+    .filter(
+      (img) =>
+        img &&
+        typeof img.dataUrl === "string" &&
+        img.dataUrl.startsWith("data:image/")
+    )
+    .slice(0, 3);
+
+  if (validImages.length === 0) {
+    return NextResponse.json({
+      available: false,
+      reason: "No valid scan images supplied.",
+    });
+  }
+
+  const model =
+    process.env.FIREWORKS_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL;
+
+  const userContent: Array<
+    | { type: "text"; text: string }
+    | { type: "image_url"; image_url: { url: string } }
+  > = [
+    {
+      type: "text",
+      text: `Analyze these ${validImages.length} ${mode} scan view(s): ${validImages
+        .map((i) => i.angle)
+        .join(", ")}. Baseline 3D geometry scores: ${JSON.stringify(
+        body.geometrySummary ?? {}
+      )}. Return strictly valid JSON.`,
+    },
+  ];
+
+  for (const img of validImages) {
+    userContent.push({
+      type: "image_url",
+      image_url: { url: img.dataUrl },
+    });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 24000);
+
+  try {
+    const fwRes = await fetch(FIREWORKS_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 700,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: buildSystemPrompt(mode) },
+          { role: "user", content: userContent },
+        ],
+      }),
+      signal: controller.signal,
+    });
+
+    if (!fwRes.ok) {
+      const errText = await fwRes.text().catch(() => "");
+      return NextResponse.json({
+        available: false,
+        reason: `Fireworks API error (${fwRes.status}): ${errText.slice(0, 180)}`,
+      });
+    }
+
+    const fwJson = (await fwRes.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawContent = fwJson.choices?.[0]?.message?.content?.trim();
+    if (!rawContent) {
+      return NextResponse.json({
+        available: false,
+        reason: "Empty response from Fireworks Vision model.",
+      });
+    }
+
+    // Strip potential markdown code fences
+    const cleaned = rawContent
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+
+    const parsed = JSON.parse(cleaned) as {
+      visualScore?: number;
+      subScores?: Array<{ label?: string; score?: number; note?: string }>;
+      summary?: string;
+      strengths?: string[];
+      improvements?: string[];
+    };
+
+    const subScores: VisionAISubScore[] = Array.isArray(parsed.subScores)
+      ? parsed.subScores
+          .filter((s) => s && typeof s.label === "string")
+          .slice(0, 6)
+          .map((s) => ({
+            label: String(s.label).trim(),
+            score: clampScore(s.score, 72),
+            note: typeof s.note === "string" ? s.note.trim() : "",
+          }))
+      : [];
+
+    const avgSub =
+      subScores.length > 0
+        ? subScores.reduce((acc, s) => acc + s.score, 0) / subScores.length
+        : 72;
+
+    const visualScore = clampScore(parsed.visualScore, avgSub);
+
+    const review: VisionAIReview = {
+      provider: "fireworks",
+      model,
+      analyzedAt: new Date().toISOString(),
+      visualScore,
+      subScores,
+      summary:
+        typeof parsed.summary === "string" && parsed.summary.trim()
+          ? parsed.summary.trim()
+          : "Visual analysis completed and blended with 3D geometric measurements.",
+      strengths: sanitizeStringArray(parsed.strengths, 3),
+      improvements: sanitizeStringArray(parsed.improvements, 3),
+      blendedDelta: 0,
+    };
+
+    return NextResponse.json({ available: true, review });
+  } catch (err) {
+    return NextResponse.json({
+      available: false,
+      reason:
+        err instanceof Error ? err.message : "Vision AI request failed.",
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}

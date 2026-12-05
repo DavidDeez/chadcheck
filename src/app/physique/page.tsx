@@ -17,6 +17,7 @@ import { TierScale } from "@/components/ui/TierScale";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CategoryPill } from "@/components/ui/Badge";
+import { VisionReviewCard } from "@/components/ui/VisionReviewCard";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 
 export default function PhysiqueAnalysisPage() {
@@ -151,6 +152,10 @@ export default function PhysiqueAnalysisPage() {
           <TierScale summary={physiqueSummary} compact />
         </div>
       </section>
+
+      {activeScan.visionReview && (
+        <VisionReviewCard review={activeScan.visionReview} accent="physique" />
+      )}
 
       {/* Category Rings Overview */}
       <section className="fit-card p-6">

@@ -44,6 +44,11 @@ import {
   FACIAL_ANGLE_SPECS,
   GuidanceDirection,
 } from "@/lib/cv/headPose";
+import {
+  blendFacialScoresWithVision,
+  captureAnalysisFrame,
+  requestVisionAnalysis,
+} from "@/lib/ai/vision";
 import { speakCoach, stopVoiceCoach } from "@/lib/cv/voice";
 import { drawFaceScanOverlay } from "@/lib/cv/overlay";
 import { computeFacialAnalysis } from "@/lib/cv/facialMetrics";
@@ -111,6 +116,9 @@ export function FacialScanner() {
   const voiceRef = useRef(true);
   const storeThumbRef = useRef(settings.privacy.storeScanThumbnails);
   const latestLiveFrameRef = useRef<BufferedFrame | null>(null);
+  const visionFramesRef = useRef<Partial<Record<FacialCaptureAngle, string>>>(
+    {}
+  );
 
   useEffect(() => {
     voiceRef.current = voiceEnabled;
@@ -235,6 +243,58 @@ export function FacialScanner() {
             Math.max(1, list.length)
         );
 
+        let finalScores = analysis.scores;
+        let visionReview = undefined;
+
+        const preferredAngles: FacialCaptureAngle[] = [
+          "front",
+          visionFramesRef.current.left_three_quarter
+            ? "left_three_quarter"
+            : "left_profile",
+          visionFramesRef.current.right_three_quarter
+            ? "right_three_quarter"
+            : "right_profile",
+        ];
+        const visionImages: { angle: string; dataUrl: string }[] = [];
+        for (const a of preferredAngles) {
+          const dataUrl = visionFramesRef.current[a];
+          if (dataUrl) {
+            visionImages.push({ angle: a, dataUrl });
+          }
+        }
+        if (visionImages.length === 0) {
+          for (const [angleKey, dataUrl] of Object.entries(
+            visionFramesRef.current
+          )) {
+            if (dataUrl && visionImages.length < 3) {
+              visionImages.push({ angle: angleKey, dataUrl });
+            }
+          }
+        }
+
+        if (visionImages.length > 0) {
+          setStatusMsg("Running Vision AI visual assessment...");
+          const rawReview = await requestVisionAnalysis({
+            mode: "facial",
+            images: visionImages,
+            geometrySummary: {
+              facialAesthetics: analysis.scores.facialAesthetics,
+              facialHarmony: analysis.scores.facialHarmony,
+              facialSymmetry: analysis.scores.facialSymmetry,
+              groomingPresentation: analysis.scores.groomingPresentation,
+            },
+          });
+          if (rawReview) {
+            const blended = blendFacialScoresWithVision(
+              analysis.scores,
+              rawReview
+            );
+            finalScores = blended.scores;
+            visionReview = blended.review;
+          }
+        }
+        visionFramesRef.current = {};
+
         const result: FacialScanResult = {
           id: `fscan_${Date.now()}`,
           profileId: profile?.id ?? "primary_local_user",
@@ -248,7 +308,8 @@ export function FacialScanner() {
           averageQuality: avgQ,
           averageLighting: avgLight,
           metrics: analysis.metrics,
-          scores: analysis.scores,
+          scores: finalScores,
+          visionReview,
         };
 
         await addFacialScan(result);
@@ -271,6 +332,10 @@ export function FacialScanner() {
     if (!frame) return;
     const spec = FACIAL_ANGLE_SPECS[stepIdxRef.current];
     const vid = videoRef.current;
+    if (vid) {
+      const frameUrl = captureAnalysisFrame(vid);
+      if (frameUrl) visionFramesRef.current[spec.id] = frameUrl;
+    }
     const captured: CapturedFacialAngle = {
       angle: spec.id,
       capturedAt: new Date().toISOString(),
@@ -301,6 +366,7 @@ export function FacialScanner() {
       setErrorMsg(null);
       setCapturedAngles({});
       capturedRef.current = {};
+      visionFramesRef.current = {};
       setCurrentStepIdx(0);
       stepIdxRef.current = 0;
       frameBufferRef.current = [];
@@ -473,6 +539,9 @@ export function FacialScanner() {
                       b.quality.overallQuality - a.quality.overallQuality
                   )[0];
 
+                  const frameUrl = captureAnalysisFrame(vid);
+                  if (frameUrl) visionFramesRef.current[spec.id] = frameUrl;
+
                   const captured: CapturedFacialAngle = {
                     angle: spec.id,
                     capturedAt: new Date().toISOString(),
@@ -610,6 +679,9 @@ export function FacialScanner() {
         })),
       };
 
+      const frameUrl = captureAnalysisFrame(img);
+      if (frameUrl) visionFramesRef.current[angle] = frameUrl;
+
       setCapturedAngles((prev) => ({ ...prev, [angle]: captured }));
       setSlotPreviews((prev) => ({ ...prev, [angle]: url }));
     } catch (err) {
@@ -621,6 +693,7 @@ export function FacialScanner() {
   };
 
   const removeSlot = (angle: FacialCaptureAngle) => {
+    delete visionFramesRef.current[angle];
     setCapturedAngles((prev) => {
       const next = { ...prev };
       delete next[angle];

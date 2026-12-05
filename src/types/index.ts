@@ -129,6 +129,24 @@ export interface CapturedFacialAngle {
   thumbnailDataUrl?: string;
 }
 
+export interface VisionAISubScore {
+  label: string;
+  score: number; // 0-100
+  note: string;
+}
+
+export interface VisionAIReview {
+  provider: "fireworks";
+  model: string;
+  analyzedAt: string;
+  visualScore: number; // 0-100
+  subScores: VisionAISubScore[];
+  summary: string;
+  strengths: string[];
+  improvements: string[];
+  blendedDelta: number;
+}
+
 export interface FacialScanResult {
   id: string;
   profileId: string;
@@ -146,6 +164,7 @@ export interface FacialScanResult {
     facialSymmetry: number;
     groomingPresentation: number;
   };
+  visionReview?: VisionAIReview;
 }
 
 export interface CapturedPhysiqueAngle {
@@ -177,6 +196,7 @@ export interface PhysiqueScanResult {
     posture: number;
     upperBodySymmetry: number;
   };
+  visionReview?: VisionAIReview;
 }
 
 export interface TenTierThresholds {
