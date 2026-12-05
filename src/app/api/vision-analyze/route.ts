@@ -7,7 +7,9 @@ export const maxDuration = 30;
 const FIREWORKS_ENDPOINT =
   "https://api.fireworks.ai/inference/v1/chat/completions";
 const DEFAULT_VISION_MODEL =
-  "accounts/fireworks/models/qwen2p5-vl-32b-instruct";
+  "accounts/fireworks/models/glm-5p3-flash";
+const FALLBACK_VISION_MODEL =
+  "accounts/fireworks/models/qwen4-max";
 
 interface VisionRequestPayload {
   mode: "facial" | "physique";
@@ -133,8 +135,12 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const model =
+  const primaryModel =
     process.env.FIREWORKS_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL;
+  const modelsToTry =
+    primaryModel === FALLBACK_VISION_MODEL
+      ? [primaryModel]
+      : [primaryModel, FALLBACK_VISION_MODEL];
 
   const userContent: Array<
     | { type: "text"; text: string }
@@ -161,30 +167,43 @@ export async function POST(req: NextRequest) {
   const timeout = setTimeout(() => controller.abort(), 24000);
 
   try {
-    const fwRes = await fetch(FIREWORKS_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: 700,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: buildSystemPrompt(mode) },
-          { role: "user", content: userContent },
-        ],
-      }),
-      signal: controller.signal,
-    });
+    let fwRes: Response | null = null;
+    let usedModel = primaryModel;
+    let lastErr = "";
 
-    if (!fwRes.ok) {
-      const errText = await fwRes.text().catch(() => "");
+    for (const candidateModel of modelsToTry) {
+      usedModel = candidateModel;
+      const attempt = await fetch(FIREWORKS_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: candidateModel,
+          temperature: 0.2,
+          max_tokens: 700,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: buildSystemPrompt(mode) },
+            { role: "user", content: userContent },
+          ],
+        }),
+        signal: controller.signal,
+      });
+
+      if (attempt.ok) {
+        fwRes = attempt;
+        break;
+      }
+      const errText = await attempt.text().catch(() => "");
+      lastErr = `Fireworks API error (${attempt.status}): ${errText.slice(0, 180)}`;
+    }
+
+    if (!fwRes) {
       return NextResponse.json({
         available: false,
-        reason: `Fireworks API error (${fwRes.status}): ${errText.slice(0, 180)}`,
+        reason: lastErr || "Fireworks Vision request failed.",
       });
     }
 
@@ -234,7 +253,7 @@ export async function POST(req: NextRequest) {
 
     const review: VisionAIReview = {
       provider: "fireworks",
-      model,
+      model: usedModel,
       analyzedAt: new Date().toISOString(),
       visualScore,
       subScores,
