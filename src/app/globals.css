@@ -115,6 +115,29 @@ h3,
   animation: ccPlaneFlyLoop 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* Directional scanner guidance arrow animations */
+@keyframes ccGlideLeft {
+  0%, 100% { transform: translate3d(6px, 0, 0); opacity: 0.45; }
+  50% { transform: translate3d(-8px, 0, 0); opacity: 1; }
+}
+@keyframes ccGlideRight {
+  0%, 100% { transform: translate3d(-6px, 0, 0); opacity: 0.45; }
+  50% { transform: translate3d(8px, 0, 0); opacity: 1; }
+}
+@keyframes ccGlideUp {
+  0%, 100% { transform: translate3d(0, 6px, 0); opacity: 0.45; }
+  50% { transform: translate3d(0, -8px, 0); opacity: 1; }
+}
+@keyframes ccGlideDown {
+  0%, 100% { transform: translate3d(0, -6px, 0); opacity: 0.45; }
+  50% { transform: translate3d(0, 8px, 0); opacity: 1; }
+}
+
+.cc-arrow-left { animation: ccGlideLeft 1.05s ease-in-out infinite; }
+.cc-arrow-right { animation: ccGlideRight 1.05s ease-in-out infinite; }
+.cc-arrow-up { animation: ccGlideUp 1.05s ease-in-out infinite; }
+.cc-arrow-down { animation: ccGlideDown 1.05s ease-in-out infinite; }
+
 /* Clean dark form controls */
 input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 select,

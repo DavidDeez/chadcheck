@@ -151,23 +151,23 @@ export function evaluateFaceFraming(landmarks: NormalizedLandmark[]): {
   const warnings: string[] = [];
   let score = 100;
 
-  if (height < 0.28) {
-    warnings.push("Move slightly closer to the camera");
+  if (height < 0.2) {
+    warnings.push("Move slightly closer");
     score -= 35;
-  } else if (height > 0.78) {
-    warnings.push("Move slightly further back so your full face fits inside the ring");
+  } else if (height > 0.88) {
+    warnings.push("Move slightly back");
     score -= 35;
   }
 
   const centerOffset = Math.hypot(centerX - 0.5, centerY - 0.48);
-  if (centerOffset > 0.18) {
-    warnings.push("Center your face inside the circular guide");
-    score -= 30;
+  if (centerOffset > 0.24) {
+    warnings.push("Center your face in the ring");
+    score -= 28;
   }
 
-  if (minX < 0.04 || maxX > 0.96 || minY < 0.04 || maxY > 0.96) {
-    warnings.push("Keep your entire face inside the camera frame");
-    score -= 40;
+  if (minX < 0.02 || maxX > 0.98 || minY < 0.02 || maxY > 0.98) {
+    warnings.push("Keep your full face inside the frame");
+    score -= 35;
   }
 
   return {

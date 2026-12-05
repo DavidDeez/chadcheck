@@ -6,6 +6,10 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Flashlight,
   FlashlightOff,
   ImagePlus,
@@ -16,6 +20,8 @@ import {
   Sparkles,
   Trash2,
   VideoOff,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   CapturedFacialAngle,
@@ -36,7 +42,9 @@ import {
   estimateHeadPose,
   evaluatePoseAlignment,
   FACIAL_ANGLE_SPECS,
+  GuidanceDirection,
 } from "@/lib/cv/headPose";
+import { speakCoach, stopVoiceCoach } from "@/lib/cv/voice";
 import { drawFaceScanOverlay } from "@/lib/cv/overlay";
 import { computeFacialAnalysis } from "@/lib/cv/facialMetrics";
 import { useApp } from "@/context/AppContext";
@@ -71,6 +79,7 @@ export function FacialScanner() {
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [hasHardwareTorch, setHasHardwareTorch] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
@@ -88,6 +97,7 @@ export function FacialScanner() {
   const [faceDetected, setFaceDetected] = useState(false);
   const [livePose, setLivePose] = useState<HeadPose>({ yaw: 0, pitch: 0, roll: 0 });
   const [liveHint, setLiveHint] = useState("Center your face in the ring");
+  const [liveDirection, setLiveDirection] = useState<GuidanceDirection>("aligned");
   const [liveWarnings, setLiveWarnings] = useState<string[]>([]);
   const [liveQuality, setLiveQuality] = useState<FrameQualityMetrics | null>(null);
   const [stepProgress, setStepProgress] = useState(0);
@@ -98,12 +108,25 @@ export function FacialScanner() {
     Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>
   >({});
   const mirrorRef = useRef(true);
+  const voiceRef = useRef(true);
   const storeThumbRef = useRef(settings.privacy.storeScanThumbnails);
   const latestLiveFrameRef = useRef<BufferedFrame | null>(null);
 
   useEffect(() => {
+    voiceRef.current = voiceEnabled;
+    if (!voiceEnabled) stopVoiceCoach();
+  }, [voiceEnabled]);
+
+  useEffect(() => {
     stepIdxRef.current = currentStepIdx;
-  }, [currentStepIdx]);
+    if (status === "scanning") {
+      const spec = FACIAL_ANGLE_SPECS[currentStepIdx];
+      if (spec) {
+        setLiveDirection(spec.defaultDirection);
+        speakCoach(spec.voicePrompt, { enabled: voiceRef.current, force: true });
+      }
+    }
+  }, [currentStepIdx, status]);
 
   useEffect(() => {
     capturedRef.current = capturedAngles;
@@ -150,6 +173,7 @@ export function FacialScanner() {
   }, [applyTorchToStream, torchEnabled]);
 
   const stopCamera = useCallback(() => {
+    stopVoiceCoach();
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -372,7 +396,7 @@ export function FacialScanner() {
                 }
               } else {
                 const pose = estimateHeadPose(matrixData, rawLms);
-                const { aligned, hint } = evaluatePoseAlignment(pose, spec);
+                const { aligned, hint, direction } = evaluatePoseAlignment(pose, spec);
                 const framing = evaluateFaceFraming(rawLms);
                 // Throttle pixel quality check to ~8Hz so mobile camera FPS stays fast
                 if (now - lastQualityEval > 125) {
@@ -470,6 +494,10 @@ export function FacialScanner() {
 
                   const nextIdx = stepIdxRef.current + 1;
                   if (nextIdx >= FACIAL_ANGLE_SPECS.length) {
+                    speakCoach("Scan complete! Calculating your facial rating.", {
+                      enabled: voiceRef.current,
+                      force: true,
+                    });
                     finalizeScan(nextAngles, delegate);
                     return;
                   } else {
@@ -483,6 +511,7 @@ export function FacialScanner() {
                   setFaceDetected(true);
                   setLivePose(pose);
                   setLiveHint(hint);
+                  setLiveDirection(direction);
                   setLiveWarnings(quality.warnings);
                   setLiveQuality(quality);
                   setStepProgress(progress);
@@ -649,6 +678,49 @@ export function FacialScanner() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Always-available Flashlight & Voice Coach toggles */}
+            <button
+              type="button"
+              onClick={toggleTorch}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                torchEnabled
+                  ? "bg-[#FBBC04] border-[#FBBC04] text-[#202124]"
+                  : "bg-white/[0.06] border-white/15 text-[#CBD5E1] hover:border-white/30"
+              }`}
+              title={
+                hasHardwareTorch
+                  ? "Toggle camera flashlight"
+                  : "Toggle flashlight / screen fill light"
+              }
+            >
+              {torchEnabled ? (
+                <Flashlight className="w-3.5 h-3.5" />
+              ) : (
+                <FlashlightOff className="w-3.5 h-3.5" />
+              )}
+              <span>{torchEnabled ? "Flash On" : "Flashlight"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setVoiceEnabled((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                voiceEnabled
+                  ? "bg-[#4285F4]/20 border-[#60A5FA]/50 text-[#7AB3FF]"
+                  : "bg-white/[0.06] border-white/15 text-[#94A3B8]"
+              }`}
+              title="Toggle voice guidance"
+            >
+              {voiceEnabled ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {voiceEnabled ? "Voice On" : "Muted"}
+              </span>
+            </button>
+
             {status !== "scanning" && (
               <div className="inline-flex p-0.5 rounded-full bg-[#F1F3F4] border border-[#E8EAED] text-xs font-semibold">
                 <button
@@ -686,33 +758,12 @@ export function FacialScanner() {
               <>
                 <button
                   type="button"
-                  onClick={toggleTorch}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                    torchEnabled
-                      ? "bg-[#FBBC04] text-[#202124]"
-                      : "bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED]"
-                  }`}
-                  title={
-                    hasHardwareTorch
-                      ? "Toggle camera flashlight"
-                      : "Toggle screen fill light"
-                  }
-                >
-                  {torchEnabled ? (
-                    <Flashlight className="w-3.5 h-3.5" />
-                  ) : (
-                    <FlashlightOff className="w-3.5 h-3.5" />
-                  )}
-                  <span>{torchEnabled ? "Light On" : "Light"}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => {
                     const next = facingMode === "user" ? "environment" : "user";
                     setFacingMode(next);
                     startScan(next);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Flip
@@ -720,7 +771,7 @@ export function FacialScanner() {
                 <button
                   type="button"
                   onClick={() => setIsFullscreen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED] cursor-pointer"
                 >
                   {isFullscreen ? (
                     <Minimize2 className="w-3.5 h-3.5" />
@@ -918,6 +969,38 @@ export function FacialScanner() {
                       </div>
                     )}
                   </div>
+
+                  {/* Animated Directional Guidance Arrows */}
+                  {liveDirection === "left" && (
+                    <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 z-20 flex items-center cc-arrow-left">
+                      <div className="flex items-center -space-x-3 px-2.5 py-2 rounded-full bg-[#4285F4]/85 text-white shadow-lg backdrop-blur-sm">
+                        <ChevronLeft className="w-7 h-7 stroke-[3]" />
+                        <ChevronLeft className="w-7 h-7 stroke-[3] opacity-75" />
+                      </div>
+                    </div>
+                  )}
+                  {liveDirection === "right" && (
+                    <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center cc-arrow-right">
+                      <div className="flex items-center -space-x-3 px-2.5 py-2 rounded-full bg-[#4285F4]/85 text-white shadow-lg backdrop-blur-sm">
+                        <ChevronRight className="w-7 h-7 stroke-[3] opacity-75" />
+                        <ChevronRight className="w-7 h-7 stroke-[3]" />
+                      </div>
+                    </div>
+                  )}
+                  {liveDirection === "up" && (
+                    <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 cc-arrow-up">
+                      <div className="p-2 rounded-full bg-[#4285F4]/85 text-white shadow-lg backdrop-blur-sm">
+                        <ChevronUp className="w-7 h-7 stroke-[3]" />
+                      </div>
+                    </div>
+                  )}
+                  {liveDirection === "down" && (
+                    <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 cc-arrow-down">
+                      <div className="p-2 rounded-full bg-[#4285F4]/85 text-white shadow-lg backdrop-blur-sm">
+                        <ChevronDown className="w-7 h-7 stroke-[3]" />
+                      </div>
+                    </div>
+                  )}
 
                   <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-2 pointer-events-none">
                     <div className="px-4 py-2 rounded-2xl bg-slate-900/80 text-white text-xs sm:text-sm font-semibold backdrop-blur-md text-center shadow-lg">

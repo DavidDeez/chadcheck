@@ -73,11 +73,12 @@ export function drawFaceScanOverlay(
 
   const cx = w / 2;
   const cy = h * 0.48;
-  const radius = Math.min(w, h) * 0.34;
+  // Wide, comfortable scan circle so any face fits easily on mobile & desktop
+  const radius = Math.min(w, h) * 0.43;
 
   // Soft vignette mask outside circular guide
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
+  ctx.fillStyle = "rgba(11, 15, 23, 0.34)";
   ctx.beginPath();
   ctx.rect(0, 0, w, h);
   ctx.arc(cx, cy, radius, 0, Math.PI * 2, true);
@@ -107,7 +108,7 @@ export function drawFaceScanOverlay(
   const startAngle = -Math.PI / 2;
   const sweep = Math.max(0.08, options.captureProgress) * Math.PI * 2;
   ctx.beginPath();
-  ctx.arc(cx, cy, radius + 6, startAngle, startAngle + sweep);
+  ctx.arc(cx, cy, radius + 5, startAngle, startAngle + sweep);
   ctx.stroke();
 
   // Subtle step tick segments around outer halo
@@ -123,7 +124,7 @@ export function drawFaceScanOverlay(
           ? "#4285F4"
           : "rgba(255,255,255,0.28)";
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 16, a0, a1);
+    ctx.arc(cx, cy, radius + 12, a0, a1);
     ctx.stroke();
   }
   ctx.restore();

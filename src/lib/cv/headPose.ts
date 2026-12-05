@@ -1,29 +1,35 @@
 import { FacialCaptureAngle, HeadPose, NormalizedLandmark } from "@/types";
 
+export type GuidanceDirection = "left" | "right" | "up" | "down" | "aligned";
+
 export interface AngleTargetSpec {
   id: FacialCaptureAngle;
   label: string;
   shortLabel: string;
   instruction: string;
+  voicePrompt: string;
+  defaultDirection: GuidanceDirection;
   yawRange: [number, number];
   pitchRange: [number, number];
   maxRoll: number;
 }
 
 /**
- * All 7 required multi-angle facial capture positions.
- * Convention (mirrored selfie view):
- *  - yaw < 0: user turns head to their left
- *  - yaw > 0: user turns head to their right
- *  - pitch > 0: user tilts chin slightly upward
- *  - pitch < 0: user tilts chin slightly downward
+ * All 7 multi-angle facial capture positions.
+ * Verified physical sign convention:
+ *  - yaw < 0: user turns head toward their physical LEFT
+ *  - yaw > 0: user turns head toward their physical RIGHT
+ *  - pitch > 0: user tilts chin UPWARD
+ *  - pitch < 0: user tilts chin DOWNWARD
  */
 export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
   {
     id: "front",
     label: "Front-Facing View",
     shortLabel: "Front",
-    instruction: "Look straight into the camera with a neutral expression.",
+    instruction: "Look straight into the camera.",
+    voicePrompt: "Look straight ahead into the camera.",
+    defaultDirection: "aligned",
     yawRange: [-14, 14],
     pitchRange: [-14, 14],
     maxRoll: 14,
@@ -32,7 +38,9 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     id: "left_three_quarter",
     label: "Left Three-Quarter View",
     shortLabel: "Left 3/4",
-    instruction: "Turn your head ~25–35° to your left.",
+    instruction: "Turn your head ~30° to your left.",
+    voicePrompt: "Turn your head slightly to your left.",
+    defaultDirection: "left",
     yawRange: [-46, -14],
     pitchRange: [-18, 18],
     maxRoll: 18,
@@ -41,7 +49,9 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     id: "left_profile",
     label: "Left Profile",
     shortLabel: "Left Profile",
-    instruction: "Turn further to your left (~50°) for your left profile.",
+    instruction: "Turn further to your left for your left profile.",
+    voicePrompt: "Turn further to your left for your left profile.",
+    defaultDirection: "left",
     yawRange: [-88, -36],
     pitchRange: [-20, 20],
     maxRoll: 20,
@@ -50,7 +60,9 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     id: "right_three_quarter",
     label: "Right Three-Quarter View",
     shortLabel: "Right 3/4",
-    instruction: "Turn your head ~25–35° to your right.",
+    instruction: "Turn your head ~30° to your right.",
+    voicePrompt: "Now turn your head slightly to your right.",
+    defaultDirection: "right",
     yawRange: [14, 46],
     pitchRange: [-18, 18],
     maxRoll: 18,
@@ -59,7 +71,9 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     id: "right_profile",
     label: "Right Profile",
     shortLabel: "Right Profile",
-    instruction: "Turn further to your right (~50°) for your right profile.",
+    instruction: "Turn further to your right for your right profile.",
+    voicePrompt: "Turn further to your right for your right profile.",
+    defaultDirection: "right",
     yawRange: [36, 88],
     pitchRange: [-20, 20],
     maxRoll: 20,
@@ -69,6 +83,8 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     label: "Slight Upward Tilt",
     shortLabel: "Tilt Up",
     instruction: "Face forward and lift your chin slightly upward.",
+    voicePrompt: "Face forward and tilt your chin slightly up.",
+    defaultDirection: "up",
     yawRange: [-16, 16],
     pitchRange: [8, 36],
     maxRoll: 16,
@@ -78,6 +94,8 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
     label: "Slight Downward Tilt",
     shortLabel: "Tilt Down",
     instruction: "Face forward and tuck your chin slightly downward.",
+    voicePrompt: "Face forward and tilt your chin slightly down.",
+    defaultDirection: "down",
     yawRange: [-16, 16],
     pitchRange: [-36, -8],
     maxRoll: 16,
@@ -86,15 +104,15 @@ export const FACIAL_ANGLE_SPECS: AngleTargetSpec[] = [
 
 /**
  * Extracts yaw, pitch, and roll (in degrees) from MediaPipe's 4x4 column-major
- * facialTransformationMatrixes[0].data. Falls back to geometric landmark estimation
- * when transformation matrices are unavailable.
+ * facialTransformationMatrixes[0].data with verified physical left/right polarity:
+ *   physical LEFT turn  => negative yaw
+ *   physical RIGHT turn => positive yaw
  */
 export function estimateHeadPose(
   matrixData: number[] | Float32Array | undefined,
   landmarks: NormalizedLandmark[]
 ): HeadPose {
   if (matrixData && matrixData.length >= 16) {
-    // MediaPipe outputs a column-major 4x4 affine matrix
     const r00 = matrixData[0];
     const r10 = matrixData[1];
     const r20 = matrixData[2];
@@ -106,8 +124,6 @@ export function estimateHeadPose(
     const r22 = matrixData[10];
 
     const radToDeg = 180 / Math.PI;
-    // Decompose rotation matrix:
-    // yaw around Y, pitch around X, roll around Z
     const sy = Math.hypot(r00, r10);
     let pitchRad: number;
     let yawRad: number;
@@ -123,9 +139,8 @@ export function estimateHeadPose(
       rollRad = 0;
     }
 
-    // Sign convention calibrated for user-facing mirrored webcam:
-    // turning user's head left => negative yaw; lifting chin => positive pitch
-    const yaw = Math.round(yawRad * radToDeg * 10) / 10;
+    // Negate yaw so physical LEFT turn is negative and physical RIGHT turn is positive
+    const yaw = -Math.round(yawRad * radToDeg * 10) / 10;
     const pitch = Math.round(-pitchRad * radToDeg * 10) / 10;
     const roll = Math.round(rollRad * radToDeg * 10) / 10;
 
@@ -133,7 +148,6 @@ export function estimateHeadPose(
   }
 
   // Fallback geometric head pose from canonical MediaPipe landmarks
-  // 1: nose tip, 33: right eye outer, 263: left eye outer, 10: forehead, 152: chin
   const nose = landmarks[1];
   const rightEye = landmarks[33];
   const leftEye = landmarks[263];
@@ -146,17 +160,18 @@ export function estimateHeadPose(
 
   const eyeMidX = (rightEye.x + leftEye.x) / 2;
   const eyeMidY = (rightEye.y + leftEye.y) / 2;
-  const eyeDist = Math.max(0.01, Math.hypot(leftEye.x - rightEye.x, leftEye.y - rightEye.y));
+  const eyeDist = Math.max(
+    0.01,
+    Math.hypot(leftEye.x - rightEye.x, leftEye.y - rightEye.y)
+  );
 
-  // Horizontal displacement of nose tip relative to eye midpoint approximates yaw
-  const yaw = Math.round(((nose.x - eyeMidX) / eyeDist) * 85 * 10) / 10;
+  // In raw camera coordinates, turning physical LEFT moves nose toward +X; negate so LEFT < 0
+  const yaw = -Math.round(((nose.x - eyeMidX) / eyeDist) * 85 * 10) / 10;
 
-  // Vertical displacement of nose relative to eye-chin axis approximates pitch
   const faceHeight = Math.max(0.01, chin.y - forehead.y);
   const expectedNoseY = eyeMidY + faceHeight * 0.24;
   const pitch = Math.round(((expectedNoseY - nose.y) / faceHeight) * 95 * 10) / 10;
 
-  // Eye line slope gives roll
   const roll =
     Math.round(
       (Math.atan2(leftEye.y - rightEye.y, leftEye.x - rightEye.x) * 180) /
@@ -169,54 +184,60 @@ export function estimateHeadPose(
 
 /**
  * Checks whether the current head pose satisfies the requested angle target,
- * and returns a clear real-time coaching prompt if not yet aligned.
+ * returning both a coaching hint and an exact arrow direction.
  */
 export function evaluatePoseAlignment(
   pose: HeadPose,
   target: AngleTargetSpec
-): { aligned: boolean; hint: string } {
+): { aligned: boolean; hint: string; direction: GuidanceDirection } {
   const [minYaw, maxYaw] = target.yawRange;
   const [minPitch, maxPitch] = target.pitchRange;
-
-  if (Math.abs(pose.roll) > target.maxRoll) {
-    return {
-      aligned: false,
-      hint: pose.roll > 0 ? "Level your head (tilt slightly left)" : "Level your head (tilt slightly right)",
-    };
-  }
 
   if (pose.yaw < minYaw) {
     return {
       aligned: false,
       hint: target.id.startsWith("left")
-        ? "Turn slightly back toward center"
-        : "Turn your head further to your right",
+        ? "Turn slightly back to your right"
+        : "Turn your head to your right",
+      direction: "right",
     };
   }
   if (pose.yaw > maxYaw) {
     return {
       aligned: false,
       hint: target.id.startsWith("right")
-        ? "Turn slightly back toward center"
-        : "Turn your head further to your left",
+        ? "Turn slightly back to your left"
+        : "Turn your head to your left",
+      direction: "left",
     };
   }
 
   if (pose.pitch < minPitch) {
     return {
       aligned: false,
-      hint: "Lift your chin slightly upward",
+      hint: "Tilt your chin slightly up",
+      direction: "up",
     };
   }
   if (pose.pitch > maxPitch) {
     return {
       aligned: false,
-      hint: "Lower your chin slightly downward",
+      hint: "Tilt your chin slightly down",
+      direction: "down",
+    };
+  }
+
+  if (Math.abs(pose.roll) > target.maxRoll) {
+    return {
+      aligned: false,
+      hint: "Keep your head level",
+      direction: "aligned",
     };
   }
 
   return {
     aligned: true,
-    hint: "Perfect angle — hold steady",
+    hint: "Perfect — hold steady",
+    direction: "aligned",
   };
 }

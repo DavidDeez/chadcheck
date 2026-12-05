@@ -18,6 +18,8 @@ import {
   Timer,
   Trash2,
   VideoOff,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   CapturedPhysiqueAngle,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/cv/quality";
 import { drawPoseScanOverlay } from "@/lib/cv/overlay";
 import { computePhysiqueAnalysis } from "@/lib/cv/physiqueMetrics";
+import { speakCoach, stopVoiceCoach } from "@/lib/cv/voice";
 import { useApp } from "@/context/AppContext";
 
 interface PhysiqueAngleSpec {
@@ -94,6 +97,7 @@ export function PhysiqueScanner() {
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [hasHardwareTorch, setHasHardwareTorch] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
@@ -122,10 +126,25 @@ export function PhysiqueScanner() {
     Partial<Record<PhysiqueCaptureAngle, CapturedPhysiqueAngle>>
   >({});
   const mirrorRef = useRef(true);
+  const voiceRef = useRef(true);
+
+  useEffect(() => {
+    voiceRef.current = voiceEnabled;
+    if (!voiceEnabled) stopVoiceCoach();
+  }, [voiceEnabled]);
 
   useEffect(() => {
     stepIdxRef.current = currentStepIdx;
-  }, [currentStepIdx]);
+    if (status === "scanning") {
+      const spec = PHYSIQUE_STEPS[currentStepIdx];
+      if (spec) {
+        speakCoach(`${spec.label}. ${spec.instruction}`, {
+          enabled: voiceRef.current,
+          force: true,
+        });
+      }
+    }
+  }, [currentStepIdx, status]);
 
   useEffect(() => {
     capturedRef.current = capturedAngles;
@@ -193,6 +212,7 @@ export function PhysiqueScanner() {
   }, [applyTorchToStream, torchEnabled]);
 
   const stopCamera = useCallback(() => {
+    stopVoiceCoach();
     clearCountdown();
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -706,6 +726,43 @@ export function PhysiqueScanner() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Always-available Flashlight & Voice Coach toggles */}
+            <button
+              type="button"
+              onClick={toggleTorch}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                torchEnabled
+                  ? "bg-[#FBBC04] border-[#FBBC04] text-[#202124]"
+                  : "bg-white/[0.06] border-white/15 text-[#CBD5E1] hover:border-white/30"
+              }`}
+            >
+              {torchEnabled ? (
+                <Flashlight className="w-3.5 h-3.5" />
+              ) : (
+                <FlashlightOff className="w-3.5 h-3.5" />
+              )}
+              <span>{torchEnabled ? "Flash On" : "Flashlight"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setVoiceEnabled((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                voiceEnabled
+                  ? "bg-[#34D399]/20 border-[#34D399]/50 text-[#5EEAD4]"
+                  : "bg-white/[0.06] border-white/15 text-[#94A3B8]"
+              }`}
+            >
+              {voiceEnabled ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {voiceEnabled ? "Voice On" : "Muted"}
+              </span>
+            </button>
+
             {status !== "scanning" && (
               <div className="inline-flex p-0.5 rounded-full bg-[#F1F3F4] border border-[#E8EAED] text-xs font-semibold">
                 <button
@@ -743,24 +800,8 @@ export function PhysiqueScanner() {
               <>
                 <button
                   type="button"
-                  onClick={toggleTorch}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                    torchEnabled
-                      ? "bg-[#FBBC04] text-[#202124]"
-                      : "bg-[#F1F3F4] text-[#202124] hover:bg-[#E8EAED]"
-                  }`}
-                >
-                  {torchEnabled ? (
-                    <Flashlight className="w-3.5 h-3.5" />
-                  ) : (
-                    <FlashlightOff className="w-3.5 h-3.5" />
-                  )}
-                  <span>{torchEnabled ? "Light On" : "Light"}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => triggerStepCountdown(5)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#FEF3E6] text-[#D95D0B] hover:bg-[#FDE6CC] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FEF3E6] text-[#D95D0B] hover:bg-[#FDE6CC] cursor-pointer"
                 >
                   <Timer className="w-3.5 h-3.5" />
                   +5s
