@@ -45,6 +45,7 @@ export function captureAnalysisFrame(
  */
 export async function requestVisionAnalysis(params: {
   mode: "facial" | "physique";
+  gender?: "male" | "female";
   images: { angle: string; dataUrl: string }[];
   geometrySummary: Record<string, number | string>;
 }): Promise<VisionAIReview | null> {

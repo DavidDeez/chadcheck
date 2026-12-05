@@ -20,6 +20,7 @@ export default function SignUpPage() {
   const { hydrated, session, signUp } = useApp();
 
   const [displayName, setDisplayName] = useState("");
+  const [gender, setGender] = useState<"male" | "female">("male");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -80,6 +81,7 @@ export default function SignUpPage() {
     try {
       await signUp({
         displayName,
+        gender,
         email,
         password,
         age: ageNum,
@@ -126,6 +128,52 @@ export default function SignUpPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Gender Selection */}
+            <div>
+              <label className="block text-xs font-semibold text-[#3C4043] mb-1.5">
+                Aesthetic Profile *
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    {
+                      id: "male",
+                      title: "Male",
+                      sub: "Muscular & V-Taper",
+                    },
+                    {
+                      id: "female",
+                      title: "Female",
+                      sub: "Hourglass & Proportions",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = gender === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setGender(opt.id)}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? opt.id === "female"
+                            ? "border-pink-400/70 bg-pink-500/15 ring-1 ring-pink-400/40"
+                            : "border-blue-400/70 bg-blue-500/15 ring-1 ring-blue-400/40"
+                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-[#202124]">
+                        {opt.title}
+                      </div>
+                      <div className="text-[10px] text-[#70757A] mt-0.5">
+                        {opt.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[#3C4043] mb-1">

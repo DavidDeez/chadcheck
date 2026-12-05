@@ -230,7 +230,8 @@ export function FacialScanner() {
       setSaving(true);
       setErrorMsg(null);
       try {
-        const analysis = computeFacialAnalysis(finalAngles);
+        const gender = profile?.gender ?? "male";
+        const analysis = computeFacialAnalysis(finalAngles, gender);
         const list = Object.values(finalAngles).filter(
           (v): v is CapturedFacialAngle => Boolean(v)
         );
@@ -276,6 +277,7 @@ export function FacialScanner() {
           setStatusMsg("Running Vision AI visual assessment...");
           const rawReview = await requestVisionAnalysis({
             mode: "facial",
+            gender,
             images: visionImages,
             geometrySummary: {
               facialAesthetics: analysis.scores.facialAesthetics,
@@ -324,7 +326,7 @@ export function FacialScanner() {
         setSaving(false);
       }
     },
-    [addFacialScan, profile?.id, router, stopCamera]
+    [addFacialScan, profile?.gender, profile?.id, router, stopCamera]
   );
 
   const commitManualLiveSnap = () => {

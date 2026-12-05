@@ -21,7 +21,8 @@ import { VisionReviewCard } from "@/components/ui/VisionReviewCard";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 
 export default function PhysiqueAnalysisPage() {
-  const { physiqueScans, removePhysiqueScan, settings, isAdmin } = useApp();
+  const { physiqueScans, removePhysiqueScan, settings, isAdmin, profile } = useApp();
+  const isFemale = profile?.gender === "female";
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const activeScan =
@@ -168,7 +169,7 @@ export default function PhysiqueAnalysisPage() {
               track: "#E6F4EA",
             },
             {
-              label: "V-Taper",
+              label: isFemale ? "Hourglass" : "V-Taper",
               val: activeScan.scores.vTaper,
               color: "#1E8E3E",
               track: "#E6F4EA",

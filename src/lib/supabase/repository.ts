@@ -20,6 +20,7 @@ export async function fetchCloudProfile(
   return {
     id: data.id,
     displayName: data.display_name,
+    gender: data.gender === "female" ? "female" : "male",
     age: Number(data.age),
     heightCm: Number(data.height_cm),
     weightKg: data.weight_kg !== null ? Number(data.weight_kg) : undefined,
@@ -35,6 +36,20 @@ export async function fetchCloudProfile(
       data.waist_circumference_cm !== null
         ? Number(data.waist_circumference_cm)
         : undefined,
+    hipCircumferenceCm:
+      data.hip_circumference_cm !== null && data.hip_circumference_cm !== undefined
+        ? Number(data.hip_circumference_cm)
+        : undefined,
+    bustCircumferenceCm:
+      data.bust_circumference_cm !== null && data.bust_circumference_cm !== undefined
+        ? Number(data.bust_circumference_cm)
+        : undefined,
+    underbustCircumferenceCm:
+      data.underbust_circumference_cm !== null &&
+      data.underbust_circumference_cm !== undefined
+        ? Number(data.underbust_circumference_cm)
+        : undefined,
+    cupSize: typeof data.cup_size === "string" && data.cup_size ? data.cup_size : undefined,
     armCircumferenceCm:
       data.arm_circumference_cm !== null
         ? Number(data.arm_circumference_cm)
@@ -48,7 +63,7 @@ export async function fetchCloudProfile(
 export async function upsertCloudProfile(profile: UserProfile): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
-  await sb.from("profiles").upsert({
+  const basePayload = {
     id: profile.id,
     display_name: profile.displayName,
     age: profile.age,
@@ -60,7 +75,20 @@ export async function upsertCloudProfile(profile: UserProfile): Promise<void> {
     arm_circumference_cm: profile.armCircumferenceCm ?? null,
     arm_span_cm: profile.armSpanCm ?? null,
     updated_at: new Date().toISOString(),
-  });
+  };
+  const extendedPayload = {
+    ...basePayload,
+    gender: profile.gender ?? "male",
+    hip_circumference_cm: profile.hipCircumferenceCm ?? null,
+    bust_circumference_cm: profile.bustCircumferenceCm ?? null,
+    underbust_circumference_cm: profile.underbustCircumferenceCm ?? null,
+    cup_size: profile.cupSize ?? null,
+  };
+  const { error } = await sb.from("profiles").upsert(extendedPayload);
+  if (error) {
+    // Graceful fallback if optional gender/female columns haven't been added to Supabase yet
+    await sb.from("profiles").upsert(basePayload);
+  }
 }
 
 export async function fetchCloudFacialScans(

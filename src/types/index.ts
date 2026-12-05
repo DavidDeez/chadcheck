@@ -49,9 +49,12 @@ export interface NormalizedLandmark {
   visibility?: number;
 }
 
+export type UserGender = "male" | "female";
+
 export interface UserProfile {
   id: string;
   displayName: string;
+  gender?: UserGender;
   age: number;
   /** Manually entered height in cm (required; never inferred from camera) */
   heightCm: number;
@@ -59,6 +62,10 @@ export interface UserProfile {
   shoulderCircumferenceCm?: number;
   chestCircumferenceCm?: number;
   waistCircumferenceCm?: number;
+  hipCircumferenceCm?: number;
+  bustCircumferenceCm?: number;
+  underbustCircumferenceCm?: number;
+  cupSize?: string;
   armCircumferenceCm?: number;
   armSpanCm?: number;
   createdAt: string;
@@ -73,6 +80,9 @@ export interface ManualMeasurementEntry {
   shoulderCircumferenceCm?: number;
   chestCircumferenceCm?: number;
   waistCircumferenceCm?: number;
+  hipCircumferenceCm?: number;
+  bustCircumferenceCm?: number;
+  cupSize?: string;
   armCircumferenceCm?: number;
   armSpanCm?: number;
   notes?: string;

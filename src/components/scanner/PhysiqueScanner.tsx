@@ -283,6 +283,7 @@ export function PhysiqueScanner() {
           setStatusMsg("Running Vision AI visual assessment...");
           const rawReview = await requestVisionAnalysis({
             mode: "physique",
+            gender: activeProfile.gender ?? "male",
             images: visionImages,
             geometrySummary: {
               physiquePresentation: analysis.scores.physiquePresentation,

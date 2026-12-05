@@ -4,6 +4,7 @@ import {
   FacialCaptureAngle,
   MetricDetail,
   NormalizedLandmark,
+  UserGender,
 } from "@/types";
 
 /**
@@ -134,8 +135,10 @@ export interface ComputedFacialAnalysis {
  * Computes anthropometric ratios directly from MediaPipe Face Landmarker points.
  */
 export function computeFacialAnalysis(
-  angleDetails: Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>
+  angleDetails: Partial<Record<FacialCaptureAngle, CapturedFacialAngle>>,
+  gender: UserGender = "male"
 ): ComputedFacialAnalysis {
+  const isFemale = gender === "female";
   const frontCapture =
     angleDetails.front ?? Object.values(angleDetails).find(Boolean);
 
@@ -216,7 +219,9 @@ export function computeFacialAnalysis(
     Math.abs(lms[LM.UPPER_LIP_TOP].y - lms[LM.GLABELLA].y)
   );
   const fwhr = Math.round((bizygomaticWidth / upperFaceHeight) * 100) / 100;
-  const fwhrScore = rangeHarmonyScore(fwhr, 1.8, 2.08, 0.45);
+  const fwhrScore = isFemale
+    ? rangeHarmonyScore(fwhr, 1.74, 1.98, 0.45)
+    : rangeHarmonyScore(fwhr, 1.82, 2.08, 0.45);
 
   // 4. Interocular Distance (inner canthi relative to bizygomatic width)
   const intercanthalDist = dist2D(lms[LM.EYE_RIGHT_INNER], lms[LM.EYE_LEFT_INNER]);
@@ -247,12 +252,16 @@ export function computeFacialAnalysis(
   // 7. Jaw Width (bigonial width relative to facial height)
   const jawToHeightRatio =
     Math.round((bigonialWidth / facialHeight) * 100) / 100;
-  const jawWidthScore = rangeHarmonyScore(jawToHeightRatio, 0.62, 0.78, 0.24);
+  const jawWidthScore = isFemale
+    ? rangeHarmonyScore(jawToHeightRatio, 0.55, 0.71, 0.24)
+    : rangeHarmonyScore(jawToHeightRatio, 0.62, 0.78, 0.24);
 
   // 8. Jaw-to-Cheek Width Ratio (bigonial / bizygomatic)
   const jawToCheekRatio =
     Math.round((bigonialWidth / bizygomaticWidth) * 100) / 100;
-  const jawToCheekScore = rangeHarmonyScore(jawToCheekRatio, 0.77, 0.91, 0.22);
+  const jawToCheekScore = isFemale
+    ? rangeHarmonyScore(jawToCheekRatio, 0.69, 0.82, 0.22)
+    : rangeHarmonyScore(jawToCheekRatio, 0.77, 0.91, 0.22);
 
   // 9. Chin Proportions (lower lip border to menton / lower third height)
   const chinHeight = Math.max(
@@ -275,7 +284,9 @@ export function computeFacialAnalysis(
   );
   const chinToPhiltrumRatio =
     Math.round((chinHeight / philtrumLength) * 100) / 100;
-  const lowerFaceScore = rangeHarmonyScore(chinToPhiltrumRatio, 1.9, 2.7, 1.1);
+  const lowerFaceScore = isFemale
+    ? rangeHarmonyScore(chinToPhiltrumRatio, 1.75, 2.4, 1.05)
+    : rangeHarmonyScore(chinToPhiltrumRatio, 1.9, 2.7, 1.1);
 
   // 12. Profile Geometry (uses side profile capture if present, else 3D z-depth proxy)
   const profileCapture =
@@ -470,7 +481,7 @@ export function computeFacialAnalysis(
       value: jawToHeightRatio,
       displayValue: jawToHeightRatio.toFixed(2),
       normalizedScore: jawWidthScore,
-      referenceRange: "0.62 – 0.78",
+      referenceRange: isFemale ? "0.55 – 0.71" : "0.62 – 0.78",
       gaugePosition: clamp(((jawToHeightRatio - 0.45) / 0.5) * 100, 5, 98),
       confidence: toConfidenceLevel(baseConf - 4),
       confidenceScore: clamp(baseConf - 4, 42, 92),
@@ -487,13 +498,14 @@ export function computeFacialAnalysis(
       value: jawToCheekRatio,
       displayValue: `${Math.round(jawToCheekRatio * 100)}%`,
       normalizedScore: jawToCheekScore,
-      referenceRange: "77% – 91%",
+      referenceRange: isFemale ? "69% – 82%" : "77% – 91%",
       gaugePosition: clamp(((jawToCheekRatio - 0.6) / 0.45) * 100, 5, 98),
       confidence: toConfidenceLevel(baseConf - 3),
       confidenceScore: clamp(baseConf - 3, 44, 93),
       source: "calculated_ratio",
-      explanation:
-        "Measures structural taper from cheekbones to jaw corners. Values near 80–90% indicate balanced angularity without excessive narrowness.",
+      explanation: isFemale
+        ? "Measures graceful cheekbone-to-jaw taper. Values near 70–82% reflect a soft, balanced V-line contour."
+        : "Measures structural taper from cheekbones to jaw corners. Values near 80–90% indicate balanced angularity without excessive narrowness.",
       methodology:
         "Bigonial span (#172 ↔ #397) divided by bizygomatic width (#234 ↔ #454).",
     },

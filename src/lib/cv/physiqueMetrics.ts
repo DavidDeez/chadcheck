@@ -96,6 +96,7 @@ export function computePhysiqueAnalysis(
   angleDetails: Partial<Record<PhysiqueCaptureAngle, CapturedPhysiqueAngle>>,
   profile: UserProfile
 ): ComputedPhysiqueAnalysis {
+  const isFemale = profile.gender === "female";
   const front = angleDetails.front ?? angleDetails.back ?? angleDetails.side;
   if (!front || front.landmarks.length < 25) {
     throw new Error(
@@ -243,17 +244,38 @@ export function computePhysiqueAnalysis(
     forwardHeadScore * 0.45 + shoulderLevelScore * 0.3 + alignmentScore * 0.25
   );
 
-  // V-taper visual index & relative frame indicator
-  const vTaperScore = round2(
-    rangeScore(shoulderToWaistVisual, 1.48, 1.78, 0.45) * 0.72 +
-      rangeScore(shoulderToTorsoRatio, 0.76, 0.98, 0.32) * 0.28
-  );
+  // Silhouette / V-taper visual index & relative frame indicator (gender-calibrated)
+  let vTaperScore = isFemale
+    ? round2(
+        rangeScore(shoulderToWaistVisual, 0.94, 1.22, 0.36) * 0.65 +
+          rangeScore(shoulderToTorsoRatio, 0.64, 0.86, 0.28) * 0.35
+      )
+    : round2(
+        rangeScore(shoulderToWaistVisual, 1.48, 1.78, 0.45) * 0.72 +
+          rangeScore(shoulderToTorsoRatio, 0.76, 0.98, 0.32) * 0.28
+      );
 
-  // Relative upper-body contour / frame indicator (strictly visual proportion, NOT muscle mass)
-  const frameIndex = Math.round(
-    (shoulderToWaistVisual * 0.55 + shoulderToTorsoRatio * 0.45) * 100
-  ) / 100;
-  const frameScore = rangeScore(frameIndex, 1.15, 1.42, 0.35);
+  // If female user supplied waist & hip tape measurements, blend true WHR into Hourglass Index
+  const hasFemaleWHR =
+    isFemale &&
+    Boolean(profile.waistCircumferenceCm && profile.waistCircumferenceCm > 0) &&
+    Boolean(profile.hipCircumferenceCm && profile.hipCircumferenceCm > 0);
+  if (hasFemaleWHR) {
+    const whrVal =
+      (profile.waistCircumferenceCm as number) /
+      (profile.hipCircumferenceCm as number);
+    const whrScore = rangeScore(whrVal, 0.66, 0.73, 0.14);
+    vTaperScore = round2(vTaperScore * 0.45 + whrScore * 0.55);
+  }
+
+  // Relative upper-body contour / frame indicator
+  const frameIndex =
+    Math.round(
+      (shoulderToWaistVisual * 0.55 + shoulderToTorsoRatio * 0.45) * 100
+    ) / 100;
+  const frameScore = isFemale
+    ? rangeScore(frameIndex, 0.84, 1.06, 0.28)
+    : rangeScore(frameIndex, 1.15, 1.42, 0.35);
 
   // Height-Normalized Proportion Engine using manually entered user height (cm)
   // Standard anthropometric average: torso (acromion-to-trochanter) ≈ 30.0% of stature.
@@ -270,7 +292,7 @@ export function computePhysiqueAnalysis(
   const metrics: MetricDetail[] = [
     {
       id: "v_taper_visual",
-      label: "V-Taper Visual Index",
+      label: isFemale ? "Hourglass & Silhouette Index" : "V-Taper Visual Index",
       category: "physique",
       value: vTaperScore,
       displayValue: `${vTaperScore} / 100`,
@@ -280,25 +302,34 @@ export function computePhysiqueAnalysis(
       confidence: toConfidence(baseConf),
       confidenceScore: baseConf,
       source: "cv_estimate",
-      explanation:
-        "Composite visual indicator of upper-torso taper combining biacromial shoulder span relative to hip/waist anchor and torso height.",
-      methodology:
-        "Weighted combination of visual shoulder-to-hip ratio (#11↔#12 / #23↔#24) and shoulder-to-torso ratio from Pose Landmarker.",
+      explanation: isFemale
+        ? "Composite silhouette indicator combining balanced shoulder-to-hip proportion, torso harmony, and your waist-to-hip ratio when entered."
+        : "Composite visual indicator of upper-torso taper combining biacromial shoulder span relative to hip/waist anchor and torso height.",
+      methodology: isFemale
+        ? "Weighted combination of visual shoulder-to-hip balance (#11↔#12 / #23↔#24), torso proportion, and tape WHR when provided."
+        : "Weighted combination of visual shoulder-to-hip ratio (#11↔#12 / #23↔#24) and shoulder-to-torso ratio from Pose Landmarker.",
     },
     {
       id: "shoulder_to_waist_visual",
-      label: "Shoulder-to-Waist Visual Ratio",
+      label: isFemale
+        ? "Shoulder-to-Hip Balance"
+        : "Shoulder-to-Waist Visual Ratio",
       category: "physique",
       value: shoulderToWaistVisual,
       displayValue: `${shoulderToWaistVisual.toFixed(2)} : 1`,
-      normalizedScore: rangeScore(shoulderToWaistVisual, 1.48, 1.78, 0.45),
-      referenceRange: "1.48 – 1.78 : 1",
-      gaugePosition: clamp(((shoulderToWaistVisual - 1.05) / 0.95) * 100, 5, 98),
+      normalizedScore: isFemale
+        ? rangeScore(shoulderToWaistVisual, 0.94, 1.22, 0.36)
+        : rangeScore(shoulderToWaistVisual, 1.48, 1.78, 0.45),
+      referenceRange: isFemale ? "0.94 – 1.22 : 1" : "1.48 – 1.78 : 1",
+      gaugePosition: isFemale
+        ? clamp(((shoulderToWaistVisual - 0.75) / 0.7) * 100, 5, 98)
+        : clamp(((shoulderToWaistVisual - 1.05) / 0.95) * 100, 5, 98),
       confidence: toConfidence(baseConf - 4),
       confidenceScore: clamp(baseConf - 4, 42, 88),
       source: "cv_estimate",
-      explanation:
-        "Visual width ratio between shoulder joints and pelvic/lower-waist landmarks. Clothing looseness and camera distance affect this visual estimate.",
+      explanation: isFemale
+        ? "Visual proportion between shoulder width and hip width. Balanced ratios near 1.0:1 indicate an even, classic hourglass frame."
+        : "Visual width ratio between shoulder joints and pelvic/lower-waist landmarks. Clothing looseness and camera distance affect this visual estimate.",
       methodology:
         "Biacromial landmark span (#11↔#12) divided by hip landmark span (#23↔#24), averaged across front and back views when available. Not a tape-measure circumference.",
     },
@@ -504,16 +535,18 @@ export function computePhysiqueAnalysis(
 
   // Add exact user-entered tape measurement ratios whenever supplied!
   if (profile.waistCircumferenceCm && profile.waistCircumferenceCm > 0) {
-    const whr = Math.round((profile.waistCircumferenceCm / heightCm) * 1000) / 1000;
+    const wth = Math.round((profile.waistCircumferenceCm / heightCm) * 1000) / 1000;
     heightNormalizedMetrics.push({
       id: "manual_waist_to_height",
       label: "Waist-to-Height Ratio (Tape)",
       category: "physique",
-      value: whr,
-      displayValue: whr.toFixed(3),
-      normalizedScore: rangeScore(whr, 0.42, 0.49, 0.12),
-      referenceRange: "0.42 – 0.49",
-      gaugePosition: clamp(((0.6 - whr) / 0.25) * 100, 5, 98),
+      value: wth,
+      displayValue: wth.toFixed(3),
+      normalizedScore: isFemale
+        ? rangeScore(wth, 0.39, 0.46, 0.12)
+        : rangeScore(wth, 0.42, 0.49, 0.12),
+      referenceRange: isFemale ? "0.39 – 0.46" : "0.42 – 0.49",
+      gaugePosition: clamp(((0.6 - wth) / 0.25) * 100, 5, 98),
       confidence: "high",
       confidenceScore: 98,
       source: "calculated_ratio",
@@ -521,6 +554,140 @@ export function computePhysiqueAnalysis(
         "Calculated directly from your manually entered waist circumference and height — a reliable health and aesthetic taper indicator.",
       methodology: "User-entered waist circumference (cm) ÷ user-entered height (cm).",
     });
+  }
+
+  // Female-specific tape ratios: Waist-to-Hip (WHR), Bust-to-Waist, Bust-to-Hip, Cup Size
+  if (
+    isFemale &&
+    profile.waistCircumferenceCm &&
+    profile.hipCircumferenceCm &&
+    profile.hipCircumferenceCm > 0
+  ) {
+    const whr =
+      Math.round(
+        (profile.waistCircumferenceCm / profile.hipCircumferenceCm) * 100
+      ) / 100;
+    heightNormalizedMetrics.push({
+      id: "manual_waist_to_hip",
+      label: "Waist-to-Hip Ratio (WHR)",
+      category: "physique",
+      value: whr,
+      displayValue: whr.toFixed(2),
+      normalizedScore: rangeScore(whr, 0.66, 0.73, 0.14),
+      referenceRange: "0.66 – 0.73",
+      gaugePosition: clamp(((0.92 - whr) / 0.34) * 100, 5, 98),
+      confidence: "high",
+      confidenceScore: 98,
+      source: "calculated_ratio",
+      explanation:
+        "Classic hourglass proportion comparing waist circumference to hip circumference.",
+      methodology:
+        "User-entered waist circumference (cm) ÷ user-entered hip circumference (cm).",
+    });
+  }
+
+  if (
+    isFemale &&
+    profile.bustCircumferenceCm &&
+    profile.waistCircumferenceCm &&
+    profile.waistCircumferenceCm > 0
+  ) {
+    const bwr =
+      Math.round(
+        (profile.bustCircumferenceCm / profile.waistCircumferenceCm) * 100
+      ) / 100;
+    heightNormalizedMetrics.push({
+      id: "manual_bust_to_waist",
+      label: "Bust-to-Waist Ratio (Tape)",
+      category: "physique",
+      value: bwr,
+      displayValue: `${bwr.toFixed(2)} : 1`,
+      normalizedScore: rangeScore(bwr, 1.3, 1.48, 0.28),
+      referenceRange: "1.30 – 1.48 : 1",
+      gaugePosition: clamp(((bwr - 1.05) / 0.6) * 100, 5, 98),
+      confidence: "high",
+      confidenceScore: 98,
+      source: "calculated_ratio",
+      explanation:
+        "Upper-to-midsection silhouette taper calculated from your entered bust and waist measurements.",
+      methodology:
+        "User-entered bust circumference (cm) ÷ user-entered waist circumference (cm).",
+    });
+  }
+
+  if (
+    isFemale &&
+    profile.bustCircumferenceCm &&
+    profile.hipCircumferenceCm &&
+    profile.hipCircumferenceCm > 0
+  ) {
+    const bhr =
+      Math.round(
+        (profile.bustCircumferenceCm / profile.hipCircumferenceCm) * 100
+      ) / 100;
+    heightNormalizedMetrics.push({
+      id: "manual_bust_to_hip",
+      label: "Bust-to-Hip Balance (Tape)",
+      category: "physique",
+      value: bhr,
+      displayValue: `${bhr.toFixed(2)} : 1`,
+      normalizedScore: rangeScore(bhr, 0.92, 1.06, 0.22),
+      referenceRange: "0.92 – 1.06 : 1",
+      gaugePosition: clamp(((bhr - 0.7) / 0.6) * 100, 5, 98),
+      confidence: "high",
+      confidenceScore: 98,
+      source: "calculated_ratio",
+      explanation:
+        "Upper-to-lower silhouette symmetry comparing bust and hip circumferences (values near 1.0:1 indicate balanced hourglass symmetry).",
+      methodology:
+        "User-entered bust circumference (cm) ÷ user-entered hip circumference (cm).",
+    });
+  }
+
+  if (isFemale && (profile.cupSize || (profile.bustCircumferenceCm && profile.underbustCircumferenceCm))) {
+    const diffCm =
+      profile.bustCircumferenceCm && profile.underbustCircumferenceCm
+        ? Math.max(0, profile.bustCircumferenceCm - profile.underbustCircumferenceCm)
+        : null;
+    const derivedCup =
+      profile.cupSize ||
+      (diffCm !== null
+        ? diffCm < 11
+          ? "AA"
+          : diffCm < 13.5
+          ? "A"
+          : diffCm < 16
+          ? "B"
+          : diffCm < 18.5
+          ? "C"
+          : diffCm < 21
+          ? "D"
+          : diffCm < 23.5
+          ? "DD"
+          : diffCm < 26
+          ? "E"
+          : "F+"
+        : undefined);
+    if (derivedCup) {
+      heightNormalizedMetrics.push({
+        id: "manual_cup_profile",
+        label: "Bust / Cup Profile",
+        category: "physique",
+        value: diffCm ?? 16,
+        displayValue: profile.bustCircumferenceCm
+          ? `${derivedCup} Cup (${profile.bustCircumferenceCm} cm)`
+          : `${derivedCup} Cup`,
+        normalizedScore: 88,
+        referenceRange: "Profile stat",
+        gaugePosition: 70,
+        confidence: "high",
+        confidenceScore: 98,
+        source: "user_entered",
+        explanation:
+          "Your entered cup profile (or computed from bust minus underbust circumference) recorded for body-proportion tracking.",
+        methodology: "User-entered cup size / bust-to-underbust difference.",
+      });
+    }
   }
 
   if (

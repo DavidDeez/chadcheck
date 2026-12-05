@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, Plus, Ruler, Save, Trash2, User } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { SourceBadge } from "@/components/ui/Badge";
-import { UserProfile } from "@/types";
+import { UserGender, UserProfile } from "@/types";
 
 export default function ProfilePage() {
   const {
@@ -16,12 +16,17 @@ export default function ProfilePage() {
   } = useApp();
 
   const [displayName, setDisplayName] = useState("");
+  const [gender, setGender] = useState<UserGender>("male");
   const [age, setAge] = useState("25");
   const [heightCm, setHeightCm] = useState("");
   const [weightKg, setWeightKg] = useState("");
   const [shoulderCm, setShoulderCm] = useState("");
   const [chestCm, setChestCm] = useState("");
   const [waistCm, setWaistCm] = useState("");
+  const [hipCm, setHipCm] = useState("");
+  const [bustCm, setBustCm] = useState("");
+  const [underbustCm, setUnderbustCm] = useState("");
+  const [cupSize, setCupSize] = useState("");
   const [armCm, setArmCm] = useState("");
   const [armSpanCm, setArmSpanCm] = useState("");
   const [notes, setNotes] = useState("");
@@ -31,6 +36,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.displayName);
+      setGender(profile.gender ?? "male");
       setAge(String(profile.age));
       setHeightCm(String(profile.heightCm));
       setWeightKg(profile.weightKg ? String(profile.weightKg) : "");
@@ -45,6 +51,18 @@ export default function ProfilePage() {
       setWaistCm(
         profile.waistCircumferenceCm ? String(profile.waistCircumferenceCm) : ""
       );
+      setHipCm(
+        profile.hipCircumferenceCm ? String(profile.hipCircumferenceCm) : ""
+      );
+      setBustCm(
+        profile.bustCircumferenceCm ? String(profile.bustCircumferenceCm) : ""
+      );
+      setUnderbustCm(
+        profile.underbustCircumferenceCm
+          ? String(profile.underbustCircumferenceCm)
+          : ""
+      );
+      setCupSize(profile.cupSize ?? "");
       setArmCm(
         profile.armCircumferenceCm ? String(profile.armCircumferenceCm) : ""
       );
@@ -84,12 +102,17 @@ export default function ProfilePage() {
     const updated: UserProfile = {
       id: profile?.id ?? "primary_local_user",
       displayName: displayName.trim(),
+      gender,
       age: Math.round(a),
       heightCm: Math.round(h * 10) / 10,
       weightKg: parseOpt(weightKg),
       shoulderCircumferenceCm: parseOpt(shoulderCm),
       chestCircumferenceCm: parseOpt(chestCm),
       waistCircumferenceCm: parseOpt(waistCm),
+      hipCircumferenceCm: parseOpt(hipCm),
+      bustCircumferenceCm: parseOpt(bustCm),
+      underbustCircumferenceCm: parseOpt(underbustCm),
+      cupSize: cupSize.trim() || undefined,
       armCircumferenceCm: parseOpt(armCm),
       armSpanCm: parseOpt(armSpanCm),
       createdAt: profile?.createdAt ?? now,
@@ -107,6 +130,9 @@ export default function ProfilePage() {
         shoulderCircumferenceCm: updated.shoulderCircumferenceCm,
         chestCircumferenceCm: updated.chestCircumferenceCm,
         waistCircumferenceCm: updated.waistCircumferenceCm,
+        hipCircumferenceCm: updated.hipCircumferenceCm,
+        bustCircumferenceCm: updated.bustCircumferenceCm,
+        cupSize: updated.cupSize,
         armCircumferenceCm: updated.armCircumferenceCm,
         armSpanCm: updated.armSpanCm,
         notes: notes.trim() || undefined,
@@ -114,14 +140,17 @@ export default function ProfilePage() {
       setNotes("");
       setSavedBanner("Profile updated and new measurement snapshot logged!");
     } else {
-      setSavedBanner("Local profile saved!");
+      setSavedBanner("Profile saved!");
     }
   };
 
   // Real calculated ratios from manually entered numbers
+  const isFemale = gender === "female";
   const hVal = Number(heightCm) || 0;
   const wVal = parseOpt(weightKg);
   const waistVal = parseOpt(waistCm);
+  const hipVal = parseOpt(hipCm);
+  const bustVal = parseOpt(bustCm);
   const shVal = parseOpt(shoulderCm);
   const armSpanVal = parseOpt(armSpanCm);
 
@@ -129,6 +158,10 @@ export default function ProfilePage() {
     hVal > 0 && wVal ? Math.round((wVal / ((hVal / 100) ** 2)) * 10) / 10 : null;
   const waistToHeight =
     hVal > 0 && waistVal ? Math.round((waistVal / hVal) * 1000) / 1000 : null;
+  const waistToHip =
+    waistVal && hipVal ? Math.round((waistVal / hipVal) * 100) / 100 : null;
+  const bustToWaist =
+    bustVal && waistVal ? Math.round((bustVal / waistVal) * 100) / 100 : null;
   const shoulderToWaist =
     shVal && waistVal ? Math.round((shVal / waistVal) * 100) / 100 : null;
   const apeIndex =
@@ -180,6 +213,51 @@ export default function ProfilePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#3C4043] mb-1.5">
+                Aesthetic Profile (Gender) *
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    {
+                      id: "male",
+                      title: "Male",
+                      sub: "Muscular & V-Taper Calibration",
+                    },
+                    {
+                      id: "female",
+                      title: "Female",
+                      sub: "Hourglass, Hip & Bust Calibration",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = gender === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setGender(opt.id)}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? opt.id === "female"
+                            ? "border-pink-400/70 bg-pink-500/15 ring-1 ring-pink-400/40"
+                            : "border-blue-400/70 bg-blue-500/15 ring-1 ring-blue-400/40"
+                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-[#202124]">
+                        {opt.title}
+                      </div>
+                      <div className="text-[10px] text-[#70757A] mt-0.5">
+                        {opt.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#3C4043] mb-1">
                 Display Name / Nickname *
               </label>
@@ -225,14 +303,23 @@ export default function ProfilePage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
-              {[
-                { label: "Weight (kg)", val: weightKg, set: setWeightKg, ph: "76" },
-                { label: "Shoulders (cm)", val: shoulderCm, set: setShoulderCm, ph: "120" },
-                { label: "Chest (cm)", val: chestCm, set: setChestCm, ph: "102" },
-                { label: "Waist (cm)", val: waistCm, set: setWaistCm, ph: "79" },
-                { label: "Arm (cm)", val: armCm, set: setArmCm, ph: "37" },
-                { label: "Arm Span (cm)", val: armSpanCm, set: setArmSpanCm, ph: "183" },
-              ].map((field) => (
+              {(isFemale
+                ? [
+                    { label: "Weight (kg)", val: weightKg, set: setWeightKg, ph: "58" },
+                    { label: "Bust (cm)", val: bustCm, set: setBustCm, ph: "90" },
+                    { label: "Underbust (cm)", val: underbustCm, set: setUnderbustCm, ph: "74" },
+                    { label: "Waist (cm)", val: waistCm, set: setWaistCm, ph: "65" },
+                    { label: "Hips (cm)", val: hipCm, set: setHipCm, ph: "95" },
+                  ]
+                : [
+                    { label: "Weight (kg)", val: weightKg, set: setWeightKg, ph: "76" },
+                    { label: "Shoulders (cm)", val: shoulderCm, set: setShoulderCm, ph: "120" },
+                    { label: "Chest (cm)", val: chestCm, set: setChestCm, ph: "102" },
+                    { label: "Waist (cm)", val: waistCm, set: setWaistCm, ph: "79" },
+                    { label: "Arm (cm)", val: armCm, set: setArmCm, ph: "37" },
+                    { label: "Arm Span (cm)", val: armSpanCm, set: setArmSpanCm, ph: "183" },
+                  ]
+              ).map((field) => (
                 <div key={field.label}>
                   <label className="block text-xs font-medium text-[#5F6368] mb-1">
                     {field.label}
@@ -247,6 +334,26 @@ export default function ProfilePage() {
                   />
                 </div>
               ))}
+
+              {isFemale && (
+                <div>
+                  <label className="block text-xs font-medium text-[#5F6368] mb-1">
+                    Cup Size (Optional)
+                  </label>
+                  <select
+                    value={cupSize}
+                    onChange={(e) => setCupSize(e.target.value)}
+                    className="w-full rounded-xl border border-[#DADCE0] px-3 py-2 text-sm focus:outline-none focus:border-[#34A853]"
+                  >
+                    <option value="">Auto / None</option>
+                    {["AA", "A", "B", "C", "D", "DD", "E", "F", "G+"].map((c) => (
+                      <option key={c} value={c}>
+                        {c} Cup
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             <div className="mt-3">
@@ -304,33 +411,65 @@ export default function ProfilePage() {
                   {waistToHeight !== null ? waistToHeight.toFixed(3) : "—"}
                 </div>
                 <div className="text-[10px] text-[#70757A] mt-0.5">
-                  Ref: 0.42 – 0.49
+                  Ref: {isFemale ? "0.39 – 0.46" : "0.42 – 0.49"}
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
-                <div className="text-[11px] text-[#70757A]">
-                  Shoulder-to-Waist (Tape)
-                </div>
-                <div className="text-lg font-bold text-[#202124] mt-0.5">
-                  {shoulderToWaist !== null ? `${shoulderToWaist.toFixed(2)} : 1` : "—"}
-                </div>
-                <div className="text-[10px] text-[#70757A] mt-0.5">
-                  Ref: 1.48 – 1.68 : 1
-                </div>
-              </div>
+              {isFemale ? (
+                <>
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
+                    <div className="text-[11px] text-[#70757A]">
+                      Waist-to-Hip (WHR)
+                    </div>
+                    <div className="text-lg font-bold text-[#202124] mt-0.5">
+                      {waistToHip !== null ? waistToHip.toFixed(2) : "—"}
+                    </div>
+                    <div className="text-[10px] text-[#70757A] mt-0.5">
+                      Ref: 0.66 – 0.73
+                    </div>
+                  </div>
 
-              <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
-                <div className="text-[11px] text-[#70757A]">
-                  Arm-Span / Height
-                </div>
-                <div className="text-lg font-bold text-[#202124] mt-0.5">
-                  {apeIndex !== null ? apeIndex.toFixed(3) : "—"}
-                </div>
-                <div className="text-[10px] text-[#70757A] mt-0.5">
-                  Ape Index (≈ 1.00)
-                </div>
-              </div>
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
+                    <div className="text-[11px] text-[#70757A]">
+                      Bust-to-Waist
+                    </div>
+                    <div className="text-lg font-bold text-[#202124] mt-0.5">
+                      {bustToWaist !== null ? `${bustToWaist.toFixed(2)} : 1` : "—"}
+                    </div>
+                    <div className="text-[10px] text-[#70757A] mt-0.5">
+                      Ref: 1.30 – 1.48 : 1
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
+                    <div className="text-[11px] text-[#70757A]">
+                      Shoulder-to-Waist (Tape)
+                    </div>
+                    <div className="text-lg font-bold text-[#202124] mt-0.5">
+                      {shoulderToWaist !== null
+                        ? `${shoulderToWaist.toFixed(2)} : 1`
+                        : "—"}
+                    </div>
+                    <div className="text-[10px] text-[#70757A] mt-0.5">
+                      Ref: 1.48 – 1.68 : 1
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
+                    <div className="text-[11px] text-[#70757A]">
+                      Arm-Span / Height
+                    </div>
+                    <div className="text-lg font-bold text-[#202124] mt-0.5">
+                      {apeIndex !== null ? apeIndex.toFixed(3) : "—"}
+                    </div>
+                    <div className="text-[10px] text-[#70757A] mt-0.5">
+                      Ape Index (≈ 1.00)
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="rounded-2xl bg-[#F8FAFC] border border-[#E8EAED] p-3.5">
                 <div className="text-[11px] text-[#70757A]">BMI Context</div>

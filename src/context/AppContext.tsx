@@ -93,6 +93,7 @@ interface AppContextValue {
   setOnboardingOpen: (open: boolean) => void;
   signUp: (params: {
     displayName: string;
+    gender?: "male" | "female";
     email: string;
     password: string;
     age: number;
@@ -325,6 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signUp = useCallback(
     async (params: {
       displayName: string;
+      gender?: "male" | "female";
       email: string;
       password: string;
       age: number;
@@ -359,6 +361,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const newProfile: UserProfile = {
           id: data.user.id,
           displayName: params.displayName.trim(),
+          gender: params.gender ?? "male",
           age: Math.round(params.age),
           heightCm: Math.round(params.heightCm * 10) / 10,
           weightKg: params.weightKg,
@@ -400,6 +403,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const newProfile: UserProfile = {
         id: newSession.accountId,
         displayName: params.displayName.trim(),
+        gender: params.gender ?? "male",
         age: Math.round(params.age),
         heightCm: Math.round(params.heightCm * 10) / 10,
         weightKg: params.weightKg,
