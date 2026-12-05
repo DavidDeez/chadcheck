@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Frosted Top Header */}
-      <header className="lg:hidden sticky top-0 z-30 glass-panel border-b px-4 h-14 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-30 glass-nav-mobile border-b px-4 h-14 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5">
           <JawlineLogo
             size={34}
@@ -457,7 +457,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Frosted Bottom Navigation Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-panel border-t px-2 py-1.5 flex items-center justify-around">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav-mobile border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
         {MOBILE_BOTTOM_NAV.map((item) => {
           const active = isActiveRoute(pathname, item.href);
           const Icon = item.icon;
@@ -466,16 +466,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center min-w-[58px] py-1 rounded-2xl transition-colors ${
+              className={`flex flex-col items-center justify-center min-w-[56px] py-1 rounded-2xl transition-colors ${
                 isScan
-                  ? "px-3.5 py-1.5 bg-[#4285F4] text-white shadow-md shadow-[#4285F4]/30 -mt-3 rounded-full"
+                  ? "px-4 py-2 bg-gradient-to-r from-[#4285F4] to-[#6366F1] text-white shadow-lg shadow-[#4285F4]/35 -mt-4 rounded-full border border-white/20"
                   : active
                     ? item.accentText
-                    : "text-[#7C8CA3]"
+                    : "text-[#94A3B8]"
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-semibold mt-0.5 leading-none">
+              <span className="text-[10px] font-semibold mt-1 leading-none">
                 {item.shortLabel}
               </span>
             </Link>

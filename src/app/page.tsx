@@ -159,7 +159,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-[auto_1fr] sm:flex items-center gap-3 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setOnboardingOpen(true)}
@@ -187,7 +187,7 @@ export default function DashboardPage() {
             {/* Primary CTA with Hover Win-Text & Looping Flying Paper-Plane Icon */}
             <Link
               href="/scan"
-              className="cc-cta-delight group relative inline-flex items-center justify-center gap-2.5 min-w-[168px] px-6 py-3 rounded-full bg-gradient-to-r from-[#4285F4] via-[#5B6CF9] to-[#8E24AA] hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-[#4285F4]/25 transition-all overflow-hidden shrink-0"
+              className="cc-cta-delight group relative inline-flex items-center justify-center gap-2.5 w-full sm:w-auto sm:min-w-[168px] px-5 sm:px-6 py-3 rounded-full bg-gradient-to-r from-[#4285F4] via-[#5B6CF9] to-[#8E24AA] hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-[#4285F4]/30 transition-all overflow-hidden"
             >
               <span className="relative h-5 overflow-hidden flex items-center">
                 <span className="block transition-transform duration-300 group-hover:-translate-y-full">
@@ -206,23 +206,20 @@ export default function DashboardPage() {
       </section>
 
       {/* STEP 2: Full Composite Rating (Facial + Physique Combined) */}
-      <section className="fit-card p-6 space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <CategoryPill
-              category="overall"
-              label="Full Rating · Facial + Physique"
-            />
-            <h2 className="text-lg font-bold text-[#F3F6FC] mt-1.5">
-              Overall Composite Rating
-            </h2>
+      <section className="fit-card p-5 sm:p-6 space-y-5">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <CategoryPill category="overall" label="Full Rating" />
+            <Link
+              href="/full"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#D8B4FE] hover:underline whitespace-nowrap shrink-0"
+            >
+              Full Breakdown <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <Link
-            href="/full"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#D8B4FE] hover:underline"
-          >
-            Full Breakdown <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <h2 className="text-lg sm:text-xl font-bold text-[#F3F6FC]">
+            Overall Composite Rating
+          </h2>
         </div>
 
         <div className="flex flex-col md:flex-row items-center gap-7">

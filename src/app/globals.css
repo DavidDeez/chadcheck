@@ -30,7 +30,7 @@ body {
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Premium geometric display font for headings, ratings & titles */
@@ -67,10 +67,18 @@ h3,
 }
 
 .glass-panel {
-  background: rgba(14, 20, 34, 0.68);
+  background: rgba(14, 20, 34, 0.78);
   backdrop-filter: blur(22px) saturate(150%);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Higher-opacity frosted surface for mobile top/bottom bars so text never bleeds through */
+.glass-nav-mobile {
+  background: rgba(11, 15, 23, 0.94);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .glass-modal {
@@ -202,10 +210,11 @@ textarea::placeholder {
   background-color: rgba(248, 113, 113, 0.24) !important;
 }
 
-/* Dark soft gradient card washes */
-.dark .bg-gradient-to-r,
-.dark .bg-gradient-to-br,
-.dark .bg-gradient-to-b {
+/* Dark soft gradient card washes (preserve vibrant CTA buttons) */
+.dark .fit-card.bg-gradient-to-r,
+.dark .fit-card.bg-gradient-to-br,
+.dark .fit-card.bg-gradient-to-b,
+.dark .min-h-screen.bg-gradient-to-br {
   --tw-gradient-from: #131a2a !important;
   --tw-gradient-via: #111827 !important;
   --tw-gradient-to: #0e1422 !important;
