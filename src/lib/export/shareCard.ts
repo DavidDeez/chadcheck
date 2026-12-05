@@ -71,24 +71,24 @@ export function renderShareableCardDataUrl(params: {
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
-  // Soft Google Fit background gradient
+  // Sleek Obsidian Dark Mode background gradient
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, "#F8FAFC");
-  bgGrad.addColorStop(0.5, "#FFFFFF");
-  bgGrad.addColorStop(1, "#EEF4FF");
+  bgGrad.addColorStop(0, "#0B0F17");
+  bgGrad.addColorStop(0.5, "#0F1626");
+  bgGrad.addColorStop(1, "#0B1120");
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle decorative soft pastel blobs
-  const blob1 = ctx.createRadialGradient(160, 120, 10, 160, 120, 320);
-  blob1.addColorStop(0, "rgba(66, 133, 244, 0.12)");
-  blob1.addColorStop(1, "rgba(66, 133, 244, 0)");
+  // Subtle decorative luminous dark-mode blobs
+  const blob1 = ctx.createRadialGradient(160, 120, 10, 160, 120, 340);
+  blob1.addColorStop(0, "rgba(96, 165, 250, 0.2)");
+  blob1.addColorStop(1, "rgba(96, 165, 250, 0)");
   ctx.fillStyle = blob1;
   ctx.fillRect(0, 0, W, H);
 
-  const blob2 = ctx.createRadialGradient(930, 1180, 10, 930, 1180, 360);
-  blob2.addColorStop(0, "rgba(52, 168, 83, 0.12)");
-  blob2.addColorStop(1, "rgba(52, 168, 83, 0)");
+  const blob2 = ctx.createRadialGradient(930, 1180, 10, 930, 1180, 380);
+  blob2.addColorStop(0, "rgba(168, 85, 247, 0.2)");
+  blob2.addColorStop(1, "rgba(168, 85, 247, 0)");
   ctx.fillStyle = blob2;
   ctx.fillRect(0, 0, W, H);
 
@@ -129,43 +129,43 @@ export function renderShareableCardDataUrl(params: {
   ctx.restore();
 
   ctx.textAlign = "left";
-  ctx.fillStyle = "#202124";
+  ctx.fillStyle = "#F3F6FC";
   ctx.font = "bold 36px system-ui, -apple-system, sans-serif";
   ctx.fillText("ChadCheck", 146, 103);
 
-  ctx.fillStyle = "#70757A";
+  ctx.fillStyle = "#94A3B8";
   ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Privacy-First Aesthetic & Physique Snapshot", 146, 134);
+  ctx.fillText("Aesthetic & Physique Snapshot", 146, 134);
 
-  // Date & Profile pill top right
+  // Date pill top right
   const dateText = new Date().toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  ctx.fillStyle = "#FFFFFF";
-  ctx.strokeStyle = "#E8EAED";
+  ctx.fillStyle = "#121826";
+  ctx.strokeStyle = "#232E44";
   ctx.lineWidth = 2;
   drawRoundRect(ctx, W - 310, 74, 238, 52, 26);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#5F6368";
+  ctx.fillStyle = "#94A3B8";
   ctx.font = "600 20px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(dateText, W - 191, 107);
 
-  // Main Hero White Card
-  ctx.fillStyle = "#FFFFFF";
-  ctx.strokeStyle = "#E8EAED";
+  // Main Hero Dark Card
+  ctx.fillStyle = "#121826";
+  ctx.strokeStyle = "#232E44";
   ctx.lineWidth = 2;
   drawRoundRect(ctx, 72, 184, W - 144, 520, 36);
   ctx.fill();
   ctx.stroke();
 
-  // Concentric Google Fit Rings (Overall Purple, Facial Blue, Physique Green, Posture Orange)
+  // Concentric Rings (Dark tracks + Luminous rings)
   const cx = 310;
   const cy = 444;
-  drawRing(ctx, cx, cy, 178, 22, summary.overallScore / 100, "#8E24AA", "#F3E8FD");
+  drawRing(ctx, cx, cy, 178, 22, summary.overallScore / 100, "#C084FC", "#261E3B");
   drawRing(
     ctx,
     cx,
@@ -173,8 +173,8 @@ export function renderShareableCardDataUrl(params: {
     144,
     18,
     (summary.facialComposite ?? 0) / 100,
-    "#4285F4",
-    "#E8F0FE"
+    "#60A5FA",
+    "#1D2A44"
   );
   drawRing(
     ctx,
@@ -183,8 +183,8 @@ export function renderShareableCardDataUrl(params: {
     114,
     18,
     (summary.physiqueComposite ?? 0) / 100,
-    "#34A853",
-    "#E6F4EA"
+    "#34D399",
+    "#16302B"
   );
   drawRing(
     ctx,
@@ -193,43 +193,43 @@ export function renderShareableCardDataUrl(params: {
     84,
     16,
     (summary.postureComposite ?? 0) / 100,
-    "#F97316",
-    "#FEF3E6"
+    "#FB923C",
+    "#332219"
   );
 
   // Center 2-Decimal Score inside rings
   ctx.textAlign = "center";
-  ctx.fillStyle = "#202124";
+  ctx.fillStyle = "#F3F6FC";
   ctx.font = "bold 54px system-ui, -apple-system, sans-serif";
   ctx.fillText(summary.overallScore.toFixed(2), cx, cy + 14);
-  ctx.fillStyle = "#70757A";
+  ctx.fillStyle = "#94A3B8";
   ctx.font = "600 18px system-ui, -apple-system, sans-serif";
   ctx.fillText("/ 100.00", cx, cy + 44);
 
   // Right side of hero card: Name, 10-Tier Badge, Mathematical Potential, Category Legend
   const rx = 540;
   ctx.textAlign = "left";
-  ctx.fillStyle = "#70757A";
+  ctx.fillStyle = "#94A3B8";
   ctx.font = "600 21px system-ui, -apple-system, sans-serif";
   ctx.fillText(
-    `${profile?.displayName || "Local Profile"} · Segment ${summary.tierIndex + 1}/10`,
+    `${profile?.displayName || "Profile"} · Segment ${summary.tierIndex + 1}/10`,
     rx,
     256
   );
 
   // Current Tier pill
-  ctx.fillStyle = summary.segments[summary.tierIndex]?.softBg || "#F3E8FD";
+  ctx.fillStyle = "rgba(192, 132, 252, 0.16)";
   drawRoundRect(ctx, rx, 272, 424, 58, 29);
   ctx.fill();
-  ctx.fillStyle = summary.tierColor || "#8E24AA";
+  ctx.fillStyle = summary.tierColor || "#D8B4FE";
   ctx.font = "bold 26px system-ui, -apple-system, sans-serif";
   ctx.fillText(summary.tier, rx + 24, 310);
 
-  // Potential pill ("What You Can Become")
-  ctx.fillStyle = "#E6F4EA";
+  // Potential pill
+  ctx.fillStyle = "rgba(52, 211, 153, 0.14)";
   drawRoundRect(ctx, rx, 344, 424, 52, 26);
   ctx.fill();
-  ctx.fillStyle = "#137333";
+  ctx.fillStyle = "#5EEAD4";
   ctx.font = "bold 21px system-ui, -apple-system, sans-serif";
   ctx.fillText(
     `Potential: ${summary.potentialScore.toFixed(2)} · ${summary.potentialTier}`,
@@ -238,10 +238,10 @@ export function renderShareableCardDataUrl(params: {
   );
 
   if (profile?.heightCm) {
-    ctx.fillStyle = "#5F6368";
+    ctx.fillStyle = "#94A3B8";
     ctx.font = "500 20px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      `Height: ${profile.heightCm} cm (Manual)${
+      `Height: ${profile.heightCm} cm${
         profile.weightKg ? ` · ${profile.weightKg} kg` : ""
       }`,
       rx,
@@ -251,28 +251,28 @@ export function renderShareableCardDataUrl(params: {
 
   const legend = [
     {
-      label: "Facial Presentation",
+      label: "Facial",
       val:
         summary.facialComposite !== null
           ? `${summary.facialComposite.toFixed(2)}/100`
-          : "Not scanned",
-      color: "#4285F4",
+          : "—",
+      color: "#60A5FA",
     },
     {
-      label: "Physique Presentation",
+      label: "Physique",
       val:
         summary.physiqueComposite !== null
           ? `${summary.physiqueComposite.toFixed(2)}/100`
-          : "Not scanned",
-      color: "#34A853",
+          : "—",
+      color: "#34D399",
     },
     {
-      label: "Posture Alignment",
+      label: "Posture",
       val:
         summary.postureComposite !== null
           ? `${summary.postureComposite.toFixed(2)}/100`
-          : "Not scanned",
-      color: "#F97316",
+          : "—",
+      color: "#FB923C",
     },
   ];
 
@@ -283,7 +283,7 @@ export function renderShareableCardDataUrl(params: {
     ctx.arc(rx + 12, ly - 8, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#202124";
+    ctx.fillStyle = "#F3F6FC";
     ctx.font = "600 23px system-ui, -apple-system, sans-serif";
     ctx.fillText(item.label, rx + 34, ly);
 
@@ -300,31 +300,31 @@ export function renderShareableCardDataUrl(params: {
       title: "Facial Symmetry",
       value:
         facialScan?.metrics.find((m) => m.id === "facial_symmetry")?.displayValue ?? "—",
-      sub: "MediaPipe 478-pt CV Estimate",
-      accent: "#4285F4",
-      tint: "#E8F0FE",
+      sub: "Facial Balance",
+      accent: "#60A5FA",
+      tint: "rgba(96, 165, 250, 0.16)",
     },
     {
       title: "Facial fWHR",
       value: facialScan?.metrics.find((m) => m.id === "fwhr")?.displayValue ?? "—",
-      sub: "Calculated Facial Ratio",
-      accent: "#4285F4",
-      tint: "#E8F0FE",
+      sub: "Width-to-Height",
+      accent: "#60A5FA",
+      tint: "rgba(96, 165, 250, 0.16)",
     },
     {
-      title: "V-Taper Visual Index",
+      title: "V-Taper Index",
       value:
         physiqueScan?.metrics.find((m) => m.id === "v_taper_visual")?.displayValue ?? "—",
-      sub: "MediaPipe Pose Visual Estimate",
-      accent: "#34A853",
-      tint: "#E6F4EA",
+      sub: "Upper-Body Taper",
+      accent: "#34D399",
+      tint: "rgba(52, 211, 153, 0.16)",
     },
     {
       title: "Posture Score",
       value: physiqueScan ? `${physiqueScan.scores.posture.toFixed(2)} / 100` : "—",
-      sub: "Cervical & Shoulder Alignment",
-      accent: "#F97316",
-      tint: "#FEF3E6",
+      sub: "Alignment",
+      accent: "#FB923C",
+      tint: "rgba(251, 146, 60, 0.16)",
     },
   ];
 
@@ -336,8 +336,8 @@ export function renderShareableCardDataUrl(params: {
     const bx = 72 + col * (boxW + 28);
     const by = 740 + row * (boxH + 28);
 
-    ctx.fillStyle = "#FFFFFF";
-    ctx.strokeStyle = "#E8EAED";
+    ctx.fillStyle = "#121826";
+    ctx.strokeStyle = "#232E44";
     ctx.lineWidth = 2;
     drawRoundRect(ctx, bx, by, boxW, boxH, 28);
     ctx.fill();
@@ -351,24 +351,20 @@ export function renderShareableCardDataUrl(params: {
     ctx.font = "bold 19px system-ui, -apple-system, sans-serif";
     ctx.fillText(h.title.toUpperCase(), bx + 44, by + 51);
 
-    ctx.fillStyle = "#202124";
+    ctx.fillStyle = "#F3F6FC";
     ctx.font = "bold 50px system-ui, -apple-system, sans-serif";
     ctx.fillText(h.value, bx + 28, by + 132);
 
-    ctx.fillStyle = "#70757A";
+    ctx.fillStyle = "#94A3B8";
     ctx.font = "500 20px system-ui, -apple-system, sans-serif";
     ctx.fillText(h.sub, bx + 28, by + 174);
   });
 
   // Footer
-  ctx.fillStyle = "#70757A";
+  ctx.fillStyle = "#64748B";
   ctx.font = "500 19px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(
-    "Processed 100% locally in-browser · Subjective entertainment rubric · Not a medical evaluation",
-    W / 2,
-    H - 54
-  );
+  ctx.fillText("ChadCheck · Aesthetic & Physique Profile", W / 2, H - 54);
 
   return canvas.toDataURL("image/png");
 }

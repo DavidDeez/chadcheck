@@ -98,7 +98,7 @@ export function TierScale({ summary, compact = false }: TierScaleProps) {
                 className={`font-bold leading-tight truncate ${
                   compact ? "text-[10px]" : "text-[11px]"
                 }`}
-                style={{ color: isCurrent ? seg.color : "#202124" }}
+                style={{ color: isCurrent ? seg.color : "#E2E8F0" }}
                 title={`${seg.tier} (${seg.minScore.toFixed(0)}–${seg.maxScore.toFixed(2)})`}
               >
                 {seg.shortLabel}

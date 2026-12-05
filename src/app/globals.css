@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --cc-bg: #f8fafc;
-  --cc-surface: #ffffff;
-  --cc-border: #e8eaed;
-  --cc-text: #202124;
-  --cc-text-secondary: #70757a;
-  --cc-blue: #4285f4;
-  --cc-green: #34a853;
-  --cc-yellow: #fbbc04;
-  --cc-red: #ea4335;
-  --cc-orange: #f97316;
-  --cc-purple: #8e24aa;
+  color-scheme: dark;
+  --font-display: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --cc-bg: #0b0f17;
+  --cc-surface: #121826;
+  --cc-surface-2: #182133;
+  --cc-border: #232e44;
+  --cc-border-strong: #31405d;
+  --cc-text: #f3f6fc;
+  --cc-text-secondary: #94a3b8;
+  --cc-blue: #60a5fa;
+  --cc-green: #34d399;
+  --cc-yellow: #fbbf24;
+  --cc-red: #f87171;
+  --cc-orange: #fb923c;
+  --cc-purple: #c084fc;
 }
 
 * {
@@ -22,24 +27,265 @@ html,
 body {
   background-color: var(--cc-bg);
   color: var(--cc-text);
-  font-family: var(--font-sans), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
-/* Google Fit-inspired soft card elevation */
+/* Premium geometric display font for headings, ratings & titles */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Dark obsidian frosted glassmorphism cards */
 .fit-card {
-  background: var(--cc-surface);
-  border: 1px solid var(--cc-border);
+  background: linear-gradient(
+    180deg,
+    rgba(22, 30, 48, 0.72) 0%,
+    rgba(14, 20, 34, 0.78) 100%
+  );
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
   border-radius: 1.5rem;
-  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04), 0 4px 12px rgba(32, 33, 36, 0.03);
-  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
 }
 
 .fit-card-interactive:hover {
-  border-color: #d2d6dc;
-  box-shadow: 0 4px 16px rgba(32, 33, 36, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 16px 40px rgba(0, 0, 0, 0.48);
+}
+
+.glass-panel {
+  background: rgba(14, 20, 34, 0.68);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.glass-modal {
+  background: rgba(16, 23, 39, 0.84);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+/* Primary CTA flying paper-plane loop animation on hover */
+@keyframes ccPlaneFlyLoop {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  42% {
+    transform: translate3d(16px, -14px, 0) scale(0.85);
+    opacity: 0;
+  }
+  46% {
+    transform: translate3d(-16px, 14px, 0) scale(0.85);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.cc-cta-delight:hover .cc-plane-icon {
+  animation: ccPlaneFlyLoop 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Clean dark form controls */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background-color: #0e1422 !important;
+  border-color: #27344d !important;
+  color: #f3f6fc !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Unified Obsidian Dark Theme Surface & Typography Harmonization */
+.dark .bg-white,
+.dark .bg-white\/95,
+.dark .bg-white\/90,
+.dark .bg-white\/80 {
+  background-color: #121826 !important;
+}
+
+.dark .bg-\[\#F8FAFC\],
+.dark .bg-\[\#F8FBFF\] {
+  background-color: #0b0f17 !important;
+}
+
+.dark .fit-card .bg-\[\#F8FAFC\],
+.dark .fit-card .bg-white,
+.dark .fit-card .bg-white\/90 {
+  background-color: #182133 !important;
+}
+
+.dark .bg-\[\#F1F3F4\] {
+  background-color: #1c263b !important;
+}
+
+.dark .hover\:bg-\[\#F1F3F4\]:hover,
+.dark .hover\:bg-\[\#F8FAFC\]:hover,
+.dark .hover\:bg-\[\#E8EAED\]:hover {
+  background-color: #222e46 !important;
+}
+
+/* Dark soft accent tints */
+.dark .bg-\[\#E8F0FE\],
+.dark .bg-\[\#E8F0FE\]\/70,
+.dark .bg-\[\#E8F0FE\]\/60 {
+  background-color: rgba(66, 133, 244, 0.16) !important;
+}
+.dark .hover\:bg-\[\#D2E3FC\]:hover {
+  background-color: rgba(66, 133, 244, 0.26) !important;
+}
+
+.dark .bg-\[\#E6F4EA\],
+.dark .bg-\[\#E6F4EA\]\/70,
+.dark .bg-\[\#E6F4EA\]\/50,
+.dark .bg-\[\#E6F4EA\]\/25,
+.dark .bg-\[\#F3FBF6\],
+.dark .bg-\[\#F4FBF6\]\/50,
+.dark .bg-\[\#F1F8F3\] {
+  background-color: rgba(52, 211, 153, 0.14) !important;
+}
+.dark .hover\:bg-\[\#CEEAD6\]:hover {
+  background-color: rgba(52, 211, 153, 0.24) !important;
+}
+
+.dark .bg-\[\#F3E8FD\],
+.dark .bg-\[\#F3E8FD\]\/50 {
+  background-color: rgba(192, 132, 252, 0.16) !important;
+}
+.dark .hover\:bg-\[\#E7D0FA\]:hover {
+  background-color: rgba(192, 132, 252, 0.26) !important;
+}
+
+.dark .bg-\[\#FEF3E6\] {
+  background-color: rgba(251, 146, 60, 0.16) !important;
+}
+.dark .hover\:bg-\[\#FDE6CC\]:hover {
+  background-color: rgba(251, 146, 60, 0.26) !important;
+}
+
+.dark .bg-\[\#FEF7E0\],
+.dark .bg-\[\#FEF7E0\]\/80,
+.dark .bg-\[\#FEF7E0\]\/60 {
+  background-color: rgba(251, 191, 36, 0.14) !important;
+}
+
+.dark .bg-\[\#FCE8E6\] {
+  background-color: rgba(248, 113, 113, 0.15) !important;
+}
+.dark .hover\:bg-\[\#FCE8E6\]:hover,
+.dark .hover\:bg-\[\#FAD2CF\]:hover {
+  background-color: rgba(248, 113, 113, 0.24) !important;
+}
+
+/* Dark soft gradient card washes */
+.dark .bg-gradient-to-r,
+.dark .bg-gradient-to-br,
+.dark .bg-gradient-to-b {
+  --tw-gradient-from: #131a2a !important;
+  --tw-gradient-via: #111827 !important;
+  --tw-gradient-to: #0e1422 !important;
+}
+
+/* Dark hairline borders */
+.dark .border-\[\#E8EAED\],
+.dark .border-\[\#DADCE0\],
+.dark .border-\[\#F1F3F4\] {
+  border-color: #232e44 !important;
+}
+.dark .hover\:border-\[\#D2D6DC\]:hover {
+  border-color: #364665 !important;
+}
+.dark .border-\[\#CEEAD6\],
+.dark .border-\[\#DCEFE2\] {
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+.dark .border-\[\#D2E3FC\] {
+  border-color: rgba(96, 165, 250, 0.3) !important;
+}
+.dark .border-\[\#E7D0FA\] {
+  border-color: rgba(192, 132, 252, 0.3) !important;
+}
+.dark .border-\[\#FEEFC3\] {
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+.dark .border-\[\#FAD2CF\] {
+  border-color: rgba(248, 113, 113, 0.32) !important;
+}
+
+/* Dark text hierarchy */
+.dark .text-\[\#202124\] {
+  color: #f3f6fc !important;
+}
+.dark .text-\[\#3C4043\] {
+  color: #dbe4f3 !important;
+}
+.dark .text-\[\#5F6368\] {
+  color: #94a3b8 !important;
+}
+.dark .text-\[\#70757A\] {
+  color: #7c8ca3 !important;
+}
+.dark .hover\:text-\[\#202124\]:hover {
+  color: #ffffff !important;
+}
+
+/* Luminous accent typography on dark */
+.dark .text-\[\#1A73E8\],
+.dark .text-\[\#1967D2\] {
+  color: #7ab3ff !important;
+}
+.dark .text-\[\#137333\],
+.dark .text-\[\#1E8E3E\] {
+  color: #5eead4 !important;
+}
+.dark .text-\[\#8E24AA\],
+.dark .text-\[\#7627BB\] {
+  color: #d8b4fe !important;
+}
+.dark .text-\[\#D95D0B\] {
+  color: #fdba74 !important;
+}
+.dark .text-\[\#B06000\],
+.dark .text-\[\#8D4E00\] {
+  color: #fcd34d !important;
+}
+.dark .text-\[\#C5221F\] {
+  color: #fca5a5 !important;
+}
+
+/* Recharts dark tooltips & grid lines */
+.dark .recharts-default-tooltip {
+  background-color: #121826 !important;
+  border-color: #2a3752 !important;
+  color: #f3f6fc !important;
+}
+.dark .recharts-cartesian-grid line {
+  stroke: #1f293d !important;
 }
 
 /* Smooth circular progress ring transitions */
@@ -72,7 +318,7 @@ body {
     opacity: 0;
   }
   25% {
-    opacity: 0.55;
+    opacity: 0.6;
   }
   80% {
     opacity: 0.35;
@@ -118,7 +364,7 @@ body {
   will-change: transform;
 }
 
-/* Clean scrollbars */
+/* Clean dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -127,9 +373,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #dadce0;
+  background: #27344d;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #bdc1c6;
+  background: #3b4d70;
 }

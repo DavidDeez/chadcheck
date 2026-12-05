@@ -19,44 +19,44 @@ const THEMES: Record<
   }
 > = {
   facial: {
-    waveFrontStart: "#4285F4",
-    waveFrontEnd: "#1A73E8",
-    waveBack: "rgba(66, 133, 244, 0.38)",
-    ring: "#4285F4",
-    track: "#E8F0FE",
-    glow: "rgba(66, 133, 244, 0.22)",
-    pillBg: "#E8F0FE",
-    pillText: "#1A73E8",
+    waveFrontStart: "#60A5FA",
+    waveFrontEnd: "#2563EB",
+    waveBack: "rgba(96, 165, 250, 0.34)",
+    ring: "#60A5FA",
+    track: "#1D2A44",
+    glow: "rgba(66, 133, 244, 0.35)",
+    pillBg: "rgba(66, 133, 244, 0.18)",
+    pillText: "#93C5FD",
   },
   physique: {
-    waveFrontStart: "#34A853",
-    waveFrontEnd: "#0F9D58",
-    waveBack: "rgba(52, 168, 83, 0.38)",
-    ring: "#34A853",
-    track: "#E6F4EA",
-    glow: "rgba(52, 168, 83, 0.22)",
-    pillBg: "#E6F4EA",
-    pillText: "#137333",
+    waveFrontStart: "#34D399",
+    waveFrontEnd: "#059669",
+    waveBack: "rgba(52, 211, 153, 0.34)",
+    ring: "#34D399",
+    track: "#16302B",
+    glow: "rgba(52, 211, 153, 0.32)",
+    pillBg: "rgba(52, 211, 153, 0.18)",
+    pillText: "#6EE7B7",
   },
   posture: {
     waveFrontStart: "#FB923C",
     waveFrontEnd: "#EA580C",
-    waveBack: "rgba(249, 115, 22, 0.36)",
-    ring: "#F97316",
-    track: "#FEF3E6",
-    glow: "rgba(249, 115, 22, 0.22)",
-    pillBg: "#FEF3E6",
-    pillText: "#D95D0B",
+    waveBack: "rgba(251, 146, 60, 0.34)",
+    ring: "#FB923C",
+    track: "#332219",
+    glow: "rgba(251, 146, 60, 0.32)",
+    pillBg: "rgba(251, 146, 60, 0.18)",
+    pillText: "#FDBA74",
   },
   full: {
-    waveFrontStart: "#7C3AED",
-    waveFrontEnd: "#4285F4",
-    waveBack: "rgba(142, 36, 170, 0.34)",
-    ring: "#8E24AA",
-    track: "#F3E8FD",
-    glow: "rgba(142, 36, 170, 0.24)",
-    pillBg: "#F3E8FD",
-    pillText: "#8E24AA",
+    waveFrontStart: "#A855F7",
+    waveFrontEnd: "#3B82F6",
+    waveBack: "rgba(192, 132, 252, 0.32)",
+    ring: "#C084FC",
+    track: "#261E3B",
+    glow: "rgba(168, 85, 247, 0.38)",
+    pillBg: "rgba(192, 132, 252, 0.18)",
+    pillText: "#D8B4FE",
   },
 };
 
@@ -130,9 +130,6 @@ export function LiquidRatingOrb({
   // Liquid vertical level inside the inner orb (top = 24, bottom = 176)
   // At 0% -> y = 178 (just below orb); at 100% -> y = 20 (fills orb)
   const liquidTopY = 178 - (clamped / 100) * 156;
-
-  // Determine crisp text contrast depending on how high the liquid reaches
-  const highFill = clamped >= 54;
 
   return (
     <div className="inline-flex flex-col items-center gap-2.5 shrink-0 select-none">
@@ -252,13 +249,13 @@ export function LiquidRatingOrb({
             />
           )}
 
-          {/* Inner orb background */}
+          {/* Inner orb dark obsidian glass background */}
           <circle
             cx="100"
             cy="100"
             r={innerR}
-            fill="#FFFFFF"
-            stroke="#E8EAED"
+            fill="#0F1626"
+            stroke="#27344D"
             strokeWidth="1.5"
           />
 
@@ -333,29 +330,19 @@ export function LiquidRatingOrb({
           )}
 
           <span
-            className={`font-extrabold tracking-tight leading-none tabular-nums transition-colors duration-300 ${
-              size >= 190 ? "text-[30px]" : size >= 150 ? "text-2xl" : "text-xl"
-            } ${highFill ? "text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.28)]" : "text-[#202124]"}`}
+            className={`font-display font-extrabold tracking-tight leading-none tabular-nums text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] ${
+              size >= 190 ? "text-[32px]" : size >= 150 ? "text-2xl" : "text-xl"
+            }`}
           >
             {hasData ? clamped.toFixed(2) : "—"}
           </span>
 
-          <span
-            className={`text-[10px] font-bold uppercase tracking-wider mt-1 transition-colors duration-300 ${
-              highFill ? "text-white/90" : "text-[#70757A]"
-            }`}
-          >
+          <span className="text-[10px] font-bold uppercase tracking-wider mt-1 text-slate-200/90">
             {subtitle ?? "/ 100.00"}
           </span>
 
           {hasData && activeTier && size >= 165 && (
-            <span
-              className={`mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold max-w-[136px] truncate shadow-2xs ${
-                highFill
-                  ? "bg-white/92 text-[#202124]"
-                  : "bg-[#F1F3F4] text-[#202124]"
-              }`}
-            >
+            <span className="mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold max-w-[136px] truncate bg-[#0B0F17]/75 text-white border border-white/15 backdrop-blur-xs">
               {activeTier}
             </span>
           )}

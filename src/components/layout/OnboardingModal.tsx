@@ -108,8 +108,8 @@ export function OnboardingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#202124]/45 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl border border-[#E8EAED] shadow-2xl w-full max-w-xl my-auto overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
+      <div className="glass-modal rounded-3xl w-full max-w-xl my-auto overflow-hidden">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 bg-gradient-to-r from-[#EEF4FF] via-white to-[#ECFDF3] border-b border-[#E8EAED] flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">

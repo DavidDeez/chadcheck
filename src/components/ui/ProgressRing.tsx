@@ -18,7 +18,7 @@ export function ProgressRing({
   size = 120,
   strokeWidth = 10,
   color,
-  trackColor = "#E8EAED",
+  trackColor = "#1F293D",
   label,
   sublabel,
   centerContent,
@@ -39,7 +39,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={trackColor}
+          stroke="#1F2A40"
           strokeWidth={strokeWidth}
         />
         <circle
