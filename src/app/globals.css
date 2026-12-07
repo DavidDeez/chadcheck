@@ -226,6 +226,47 @@ textarea:disabled {
 }
 
 /* ------------------------------------------------------------------
+   Continuous Flowing Multi-Brown Accent Line (Mobile Base Bar)
+------------------------------------------------------------------- */
+@keyframes cc-brown-ribbon-flow {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.cc-brown-shimmer-track {
+  position: relative;
+  overflow: hidden;
+  height: 2.5px;
+  width: 100%;
+  background-color: var(--color-paper-3);
+}
+
+.cc-brown-shimmer-line {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 200%;
+  background: linear-gradient(
+    90deg,
+    var(--color-paper-3) 0%,
+    var(--heat-1) 12%,
+    var(--heat-2) 25%,
+    var(--heat-3) 38%,
+    var(--heat-4) 50%,
+    var(--heat-3) 62%,
+    var(--heat-2) 75%,
+    var(--heat-1) 88%,
+    var(--color-paper-3) 100%
+  );
+  animation: cc-brown-ribbon-flow 5.5s linear infinite;
+  will-change: transform;
+}
+
+/* ------------------------------------------------------------------
    Token-Mapped Compatibility Layer for Inner Routes (Zero Hex Literals)
 ------------------------------------------------------------------- */
 .dark .bg-white,

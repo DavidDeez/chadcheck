@@ -416,31 +416,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav-mobile px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
-        {MOBILE_BOTTOM_NAV.map((item) => {
-          const active = isActiveRoute(pathname, item.href);
-          const Icon = item.icon;
-          const isScan = item.href === "/scan";
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center justify-center min-w-[56px] py-1.5 rounded-well transition-colors ${
-                isScan
-                  ? "px-4 py-2 bg-accent text-accent-ink -mt-4 rounded-pill"
-                  : active
-                    ? "text-ink"
-                    : "text-muted"
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-medium mt-1 leading-none">
-                {item.shortLabel}
-              </span>
-            </Link>
-          );
-        })}
+      {/* Mobile Bottom Navigation Bar with Continuous Flowing Brown Accent Line */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-nav-mobile border-t-0">
+        <div className="cc-brown-shimmer-track" aria-hidden="true">
+          <div className="cc-brown-shimmer-line" />
+        </div>
+        <div className="px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+          {MOBILE_BOTTOM_NAV.map((item) => {
+            const active = isActiveRoute(pathname, item.href);
+            const Icon = item.icon;
+            const isScan = item.href === "/scan";
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center min-w-[56px] py-1.5 rounded-well transition-colors ${
+                  isScan
+                    ? "px-4 py-2 bg-accent text-accent-ink -mt-4 rounded-pill"
+                    : active
+                      ? "text-ink"
+                      : "text-muted"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[11px] font-medium mt-1 leading-none">
+                  {item.shortLabel}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
       <CommandPalette

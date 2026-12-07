@@ -83,20 +83,20 @@ export function PwaInstallPrompt() {
 
   return (
     <div className="fixed bottom-20 lg:bottom-5 right-3 left-3 sm:left-auto sm:right-5 z-50 flex justify-center sm:justify-end pointer-events-none">
-      <div className="pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#202124] text-white shadow-xl border border-white/10 max-w-sm">
+      <div className="pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-pill bg-paper-2 text-ink border border-rule max-w-sm">
         <button
           type="button"
           onClick={handleInstall}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold cursor-pointer hover:text-[#8AB4F8] transition-colors"
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium cursor-pointer hover:text-ink-2 transition-colors"
         >
-          <Download className="w-4 h-4 text-[#4285F4] shrink-0" />
+          <Download className="w-4 h-4 text-accent shrink-0" />
           <span>Install ChadCheck App</span>
         </button>
         <button
           type="button"
           onClick={handleDismiss}
           aria-label="Dismiss install prompt"
-          className="p-1 rounded-full hover:bg-white/10 text-white/70 hover:text-white cursor-pointer"
+          className="p-1 rounded-pill hover:bg-paper-3 text-muted hover:text-ink transition-colors cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
