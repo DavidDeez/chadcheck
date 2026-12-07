@@ -18,7 +18,7 @@ export function ProgressRing({
   size = 120,
   strokeWidth = 10,
   color,
-  trackColor = "#1F293D",
+  trackColor = "var(--color-paper-3)",
   label,
   sublabel,
   centerContent,
@@ -39,7 +39,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#1F2A40"
+          stroke={trackColor}
           strokeWidth={strokeWidth}
         />
         <circle
@@ -97,10 +97,10 @@ export function ConcentricFitRings({
 }: ConcentricFitRingsProps) {
   const center = size / 2;
   const rings = [
-    { value: overall, r: size * 0.44, stroke: 11, color: "#8E24AA", track: "#F3E8FD" },
-    { value: facial ?? 0, r: size * 0.365, stroke: 10, color: "#4285F4", track: "#E8F0FE" },
-    { value: physique ?? 0, r: size * 0.295, stroke: 10, color: "#34A853", track: "#E6F4EA" },
-    { value: posture ?? 0, r: size * 0.225, stroke: 9, color: "#F97316", track: "#FEF3E6" },
+    { value: overall, r: size * 0.44, stroke: 11, color: "var(--color-accent)", track: "var(--color-paper-3)" },
+    { value: facial ?? 0, r: size * 0.365, stroke: 10, color: "var(--heat-4)", track: "var(--color-paper-3)" },
+    { value: physique ?? 0, r: size * 0.295, stroke: 10, color: "var(--color-success)", track: "var(--color-paper-3)" },
+    { value: posture ?? 0, r: size * 0.225, stroke: 9, color: "var(--heat-5)", track: "var(--color-paper-3)" },
   ];
 
   return (

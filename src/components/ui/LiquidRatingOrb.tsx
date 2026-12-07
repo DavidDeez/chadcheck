@@ -183,9 +183,9 @@ export function LiquidRatingOrb({
             </linearGradient>
 
             <radialGradient id={`glassShine-${uid}`} cx="35%" cy="24%" r="65%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.55)" />
-              <stop offset="55%" stopColor="rgba(255,255,255,0.06)" />
-              <stop offset="100%" stopColor="rgba(15,23,42,0.04)" />
+              <stop offset="0%" stopColor="rgba(250,240,215,0.28)" />
+              <stop offset="55%" stopColor="rgba(250,240,215,0.05)" />
+              <stop offset="100%" stopColor="rgba(27,18,13,0.08)" />
             </radialGradient>
           </defs>
 
@@ -249,13 +249,13 @@ export function LiquidRatingOrb({
             />
           )}
 
-          {/* Inner orb dark obsidian glass background */}
+          {/* Inner orb dark espresso glass background */}
           <circle
             cx="100"
             cy="100"
             r={innerR}
-            fill="#0F1626"
-            stroke="#27344D"
+            fill="#1B120D"
+            stroke="#3B281D"
             strokeWidth="1.5"
           />
 
