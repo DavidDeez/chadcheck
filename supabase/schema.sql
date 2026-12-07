@@ -33,7 +33,8 @@ create table if not exists public.facial_scans (
   average_lighting integer not null default 0,
   scores jsonb not null,
   metrics jsonb not null,
-  angle_details jsonb not null default '{}'::jsonb
+  angle_details jsonb not null default '{}'::jsonb,
+  vision_review jsonb
 );
 
 -- 3. Physique Scans

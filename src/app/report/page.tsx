@@ -8,6 +8,7 @@ import {
   FileText,
   Image as ImageIcon,
   RefreshCw,
+  Share2,
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -33,6 +34,8 @@ export default function FullReportPage() {
   } = useApp();
 
   const [shareCardUrl, setShareCardUrl] = useState<string>("");
+  const [cardFormat, setCardFormat] = useState<"portrait" | "story">("portrait");
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!overallSummary.hasFacial && !overallSummary.hasPhysique) {
@@ -44,9 +47,10 @@ export default function FullReportPage() {
       facialScan: latestFacialScan,
       physiqueScan: latestPhysiqueScan,
       summary: overallSummary,
+      format: cardFormat,
     });
     setShareCardUrl(url);
-  }, [profile, latestFacialScan, latestPhysiqueScan, overallSummary]);
+  }, [profile, latestFacialScan, latestPhysiqueScan, overallSummary, cardFormat]);
 
   if (!overallSummary.hasFacial && !overallSummary.hasPhysique) {
     return (
@@ -77,8 +81,39 @@ export default function FullReportPage() {
     if (!shareCardUrl) return;
     const a = document.createElement("a");
     a.href = shareCardUrl;
-    a.download = `chadcheck-card-${new Date().toISOString().slice(0, 10)}.png`;
+    a.download = `chadcheck-${cardFormat}-${new Date().toISOString().slice(0, 10)}.png`;
     a.click();
+  };
+
+  const handleNativeShare = async () => {
+    if (!shareCardUrl) return;
+    setShareStatus(null);
+    try {
+      const res = await fetch(shareCardUrl);
+      const blob = await res.blob();
+      const file = new File(
+        [blob],
+        `chadcheck-${cardFormat}-${new Date().toISOString().slice(0, 10)}.png`,
+        { type: "image/png" }
+      );
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.share &&
+        navigator.canShare?.({ files: [file] })
+      ) {
+        await navigator.share({
+          title: "My ChadCheck Rating",
+          text: `My ChadCheck score: ${overallSummary.overallScore.toFixed(2)}/100 (${overallSummary.tier})`,
+          files: [file],
+        });
+        return;
+      }
+      handleDownloadCard();
+      setShareStatus("Saved PNG (native share is available on mobile)");
+      setTimeout(() => setShareStatus(null), 3000);
+    } catch {
+      // User dismissed share sheet or fallback
+    }
   };
 
   return (
@@ -272,24 +307,61 @@ export default function FullReportPage() {
 
         {/* Right: Live Shareable PNG Card Preview */}
         <section className="lg:col-span-5 fit-card p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[#202124]">
                 Shareable Result Card
               </h2>
               <p className="text-xs text-[#70757A]">
-                Privacy-safe summary card (contains zero face/body photos)
+                Privacy-safe summary card (zero face/body photos)
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadCard}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F3E8FD] text-[#8E24AA] text-xs font-semibold hover:bg-[#E7D0FA] cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              PNG
-            </button>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex p-0.5 rounded-pill bg-paper border border-rule text-[11px] font-medium">
+                <button
+                  type="button"
+                  onClick={() => setCardFormat("portrait")}
+                  className={`px-2.5 py-1 rounded-pill transition-colors cursor-pointer ${
+                    cardFormat === "portrait"
+                      ? "bg-accent text-accent-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  4:5 Post
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardFormat("story")}
+                  className={`px-2.5 py-1 rounded-pill transition-colors cursor-pointer ${
+                    cardFormat === "story"
+                      ? "bg-accent text-accent-ink"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  9:16 Story
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleNativeShare}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill bg-accent text-accent-ink text-xs font-medium hover:bg-[var(--heat-4)] transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Share
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCard}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill bg-paper-3 border border-rule text-ink text-xs font-medium hover:bg-paper transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                PNG
+              </button>
+            </div>
           </div>
+          {shareStatus && (
+            <p className="text-[11px] text-muted">{shareStatus}</p>
+          )}
 
           {shareCardUrl ? (
             <div className="rounded-2xl overflow-hidden border border-[#E8EAED] bg-[#F8FAFC] shadow-xs">

@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { CategoryPill } from "@/components/ui/Badge";
 import { VisionReviewCard } from "@/components/ui/VisionReviewCard";
 import { PlainEnglishCoachCard } from "@/components/ui/PlainEnglishCoachCard";
+import { FaceShapeCard } from "@/components/ui/FaceShapeCard";
 import { FACIAL_ANGLE_SPECS } from "@/lib/cv/headPose";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 
@@ -248,6 +249,9 @@ export default function FacialAnalysisPage() {
         gender={profile?.gender}
         heightCm={profile?.heightCm}
       />
+
+      {/* Face Shape Classifier + Tailored Style Guide */}
+      <FaceShapeCard scan={activeScan} gender={profile?.gender} />
 
       {isAdmin && (
         <div className="flex items-start gap-3 p-4 rounded-well bg-paper-2 border border-rule text-xs text-[var(--heat-5)] text-justify">

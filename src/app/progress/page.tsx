@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { useApp } from "@/context/AppContext";
+import { BeforeAfterSlider } from "@/components/ui/BeforeAfterSlider";
 import { checkScanComparability } from "@/lib/scoring/engine";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -342,7 +343,56 @@ export default function ProgressTrackingPage() {
             )}
 
             {currentScan && baselineScan && (
-              <div className="overflow-x-auto">
+              <>
+                {(() => {
+                  const beforeThumb =
+                    baselineScan.angleDetails.front?.thumbnailDataUrl;
+                  const afterThumb =
+                    currentScan.angleDetails.front?.thumbnailDataUrl;
+                  const beforeScore =
+                    "facialAesthetics" in baselineScan.scores
+                      ? baselineScan.scores.facialAesthetics
+                      : baselineScan.scores.physiquePresentation;
+                  const afterScore =
+                    "facialAesthetics" in currentScan.scores
+                      ? currentScan.scores.facialAesthetics
+                      : currentScan.scores.physiquePresentation;
+
+                  if (beforeThumb && afterThumb) {
+                    return (
+                      <div className="pb-4 border-b border-rule">
+                        <BeforeAfterSlider
+                          beforeSrc={beforeThumb}
+                          afterSrc={afterThumb}
+                          beforeLabel={new Date(
+                            baselineScan.createdAt
+                          ).toLocaleDateString()}
+                          afterLabel={new Date(
+                            currentScan.createdAt
+                          ).toLocaleDateString()}
+                          beforeScore={beforeScore}
+                          afterScore={afterScore}
+                        />
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="rounded-well bg-paper border border-rule px-4 py-3 text-xs text-muted flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Want a visual Before / After photo slider here? Enable
+                        local scan thumbnails in Settings.
+                      </span>
+                      <Link
+                        href="/settings"
+                        className="text-ink font-medium hover:underline shrink-0"
+                      >
+                        Open Settings
+                      </Link>
+                    </div>
+                  );
+                })()}
+
+                <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#E8EAED] text-[#70757A]">
@@ -380,6 +430,7 @@ export default function ProgressTrackingPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </>
         )}

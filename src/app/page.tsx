@@ -27,6 +27,7 @@ import { LiquidRatingOrb } from "@/components/ui/LiquidRatingOrb";
 import { CategoryPill } from "@/components/ui/Badge";
 import { TierScale } from "@/components/ui/TierScale";
 import { Accordion } from "@/components/ui/Accordion";
+import { DailyRoutineCard } from "@/components/ui/DailyRoutineCard";
 import {
   computeOverallSummary,
   computeProfileCompletion,
@@ -45,6 +46,7 @@ function formatShortDate(iso: string | null): string {
 export default function DashboardPage() {
   const {
     hydrated,
+    session,
     profile,
     facialScans,
     physiqueScans,
@@ -471,7 +473,15 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {/* STEP 4: Secondary Details Folded into Clean Smoked Accordions */}
+      {/* STEP 4: Personalized Daily Glow-Up Routine & Streak Tracker */}
+      <DailyRoutineCard
+        accountId={session?.accountId ?? "local"}
+        gender={profile?.gender}
+        facialScan={latestFacialScan}
+        physiqueScan={latestPhysiqueScan}
+      />
+
+      {/* STEP 5: Secondary Details Folded into Clean Smoked Accordions */}
       <div className="space-y-4">
         <Accordion
           title="10-Segment Scale & Potential Drivers"

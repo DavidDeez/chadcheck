@@ -114,6 +114,7 @@ export async function fetchCloudFacialScans(
     averageLighting: row.average_lighting ?? 0,
     scores: row.scores,
     metrics: row.metrics ?? [],
+    visionReview: row.vision_review ?? undefined,
   }));
 }
 
@@ -136,7 +137,7 @@ export async function insertCloudFacialScan(
       landmarks: [],
     };
   }
-  await sb.from("facial_scans").upsert({
+  const basePayload = {
     id: scan.id,
     user_id: userId,
     created_at: scan.createdAt,
@@ -147,7 +148,14 @@ export async function insertCloudFacialScan(
     scores: scan.scores,
     metrics: scan.metrics,
     angle_details: compactAngles,
+  };
+  const { error } = await sb.from("facial_scans").upsert({
+    ...basePayload,
+    vision_review: scan.visionReview ?? null,
   });
+  if (error) {
+    await sb.from("facial_scans").upsert(basePayload);
+  }
 }
 
 export async function deleteCloudFacialScan(
@@ -189,6 +197,7 @@ export async function fetchCloudPhysiqueScans(
     metrics: row.metrics ?? [],
     postureMetrics: row.posture_metrics ?? [],
     heightNormalizedMetrics: row.height_normalized_metrics ?? [],
+    visionReview: row.vision_review ?? undefined,
   }));
 }
 
@@ -209,7 +218,7 @@ export async function insertCloudPhysiqueScan(
       landmarks: [],
     };
   }
-  await sb.from("physique_scans").upsert({
+  const basePayload = {
     id: scan.id,
     user_id: userId,
     created_at: scan.createdAt,
@@ -223,7 +232,14 @@ export async function insertCloudPhysiqueScan(
     posture_metrics: scan.postureMetrics,
     height_normalized_metrics: scan.heightNormalizedMetrics,
     angle_details: compactAngles,
+  };
+  const { error } = await sb.from("physique_scans").upsert({
+    ...basePayload,
+    vision_review: scan.visionReview ?? null,
   });
+  if (error) {
+    await sb.from("physique_scans").upsert(basePayload);
+  }
 }
 
 export async function deleteCloudPhysiqueScan(

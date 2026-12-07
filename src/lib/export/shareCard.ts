@@ -61,11 +61,20 @@ export function renderShareableCardDataUrl(params: {
   facialScan: FacialScanResult | null;
   physiqueScan: PhysiqueScanResult | null;
   summary: OverallScoreSummary;
+  format?: "portrait" | "story";
 }): string {
-  const { profile, facialScan, physiqueScan, summary } = params;
+  const {
+    profile,
+    facialScan,
+    physiqueScan,
+    summary,
+    format = "portrait",
+  } = params;
   const isFemale = profile?.gender === "female";
+  const isStory = format === "story";
   const W = 1080;
-  const H = 1350;
+  const H = isStory ? 1920 : 1350;
+  const yOffset = isStory ? 230 : 0;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -88,6 +97,10 @@ export function renderShareableCardDataUrl(params: {
   topBar.addColorStop(1, "#F6D992");
   ctx.fillStyle = topBar;
   ctx.fillRect(0, 0, W, 8);
+
+  // Translate vertically for 9:16 Story safe-zones (keeps content clear of IG/TikTok UI chrome)
+  ctx.save();
+  ctx.translate(0, yOffset);
 
   // Subtle warm kiln ember glow behind hero rings
   const emberGlow = ctx.createRadialGradient(310, 444, 20, 310, 444, 340);
@@ -432,11 +445,17 @@ export function renderShareableCardDataUrl(params: {
     ctx.fillText(h.sub, bx + 28, by + 178);
   });
 
+  ctx.restore();
+
   // Footer
   ctx.fillStyle = "#9C8977";
   ctx.font = '500 19px "Geist", system-ui, sans-serif';
   ctx.textAlign = "center";
-  ctx.fillText("ChadCheck  |  Aesthetic & Physique Profile", W / 2, H - 52);
+  ctx.fillText(
+    "ChadCheck  |  Aesthetic & Physique Profile",
+    W / 2,
+    isStory ? H - 110 : H - 52
+  );
 
   return canvas.toDataURL("image/png");
 }
