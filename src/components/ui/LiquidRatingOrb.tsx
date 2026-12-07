@@ -259,60 +259,83 @@ export function LiquidRatingOrb({
             strokeWidth="1.5"
           />
 
-          {/* Perpetually moving dual-layer liquid waves clipped inside orb */}
+          {/* Perpetually moving, sloshing & bubbling dual-layer liquid waves clipped inside orb */}
           <g clipPath={`url(#orbClip-${uid})`}>
-            <g
-              style={{
-                transform: `translateY(${liquidTopY}px)`,
-                transition: "transform 0.9s cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-            >
-              {/* Back translucent wave moving right */}
-              <g className="cc-wave-back">
-                <path
-                  d="M 0 6 Q 40 -7 80 6 T 160 6 T 240 6 T 320 6 T 400 6 L 400 220 L 0 220 Z"
-                  fill={
-                    previewPotential
-                      ? "rgba(52, 168, 83, 0.34)"
-                      : palette.waveBack
-                  }
-                />
-              </g>
+            <g className="cc-liquid-slosh keep-motion">
+              <g
+                style={{
+                  transform: `translateY(${liquidTopY}px)`,
+                  transition: "transform 0.9s cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                {/* Back translucent wave moving right */}
+                <g className="cc-wave-back keep-motion">
+                  <path
+                    d="M 0 6 Q 40 -7 80 6 T 160 6 T 240 6 T 320 6 T 400 6 L 400 220 L 0 220 Z"
+                    fill={
+                      previewPotential
+                        ? "rgba(126, 194, 151, 0.34)"
+                        : palette.waveBack
+                    }
+                  />
+                </g>
 
-              {/* Front primary gradient wave moving left */}
-              <g className="cc-wave-front">
-                <path
-                  d="M 0 8 Q 40 20 80 8 T 160 8 T 240 8 T 320 8 T 400 8 L 400 220 L 0 220 Z"
-                  fill={`url(#waveGrad-${uid})`}
-                />
-              </g>
+                {/* Front primary gradient wave moving left */}
+                <g className="cc-wave-front keep-motion">
+                  <path
+                    d="M 0 8 Q 40 20 80 8 T 160 8 T 240 8 T 320 8 T 400 8 L 400 220 L 0 220 Z"
+                    fill={`url(#waveGrad-${uid})`}
+                  />
+                </g>
 
-              {/* Subtle rising micro-bubbles inside the liquid */}
-              {hasData && clamped > 18 && (
-                <>
-                  <circle
-                    cx="68"
-                    cy="56"
-                    r="3.2"
-                    fill="rgba(255,255,255,0.55)"
-                    className="cc-bubble-1"
-                  />
-                  <circle
-                    cx="118"
-                    cy="70"
-                    r="2.4"
-                    fill="rgba(255,255,255,0.5)"
-                    className="cc-bubble-2"
-                  />
-                  <circle
-                    cx="92"
-                    cy="84"
-                    r="2.8"
-                    fill="rgba(255,255,255,0.45)"
-                    className="cc-bubble-3"
-                  />
-                </>
-              )}
+                {/* Continuously rising effervescent bubbles inside the molten liquid */}
+                {hasData && clamped > 14 && (
+                  <>
+                    <circle
+                      cx="64"
+                      cy="46"
+                      r="3.4"
+                      fill="rgba(250,240,215,0.65)"
+                      className="cc-bubble-1 keep-motion"
+                    />
+                    <circle
+                      cx="124"
+                      cy="58"
+                      r="2.6"
+                      fill="rgba(250,240,215,0.58)"
+                      className="cc-bubble-2 keep-motion"
+                    />
+                    <circle
+                      cx="94"
+                      cy="72"
+                      r="3.1"
+                      fill="rgba(250,240,215,0.55)"
+                      className="cc-bubble-3 keep-motion"
+                    />
+                    <circle
+                      cx="78"
+                      cy="84"
+                      r="2.2"
+                      fill="rgba(250,240,215,0.62)"
+                      className="cc-bubble-4 keep-motion"
+                    />
+                    <circle
+                      cx="112"
+                      cy="42"
+                      r="2.8"
+                      fill="rgba(250,240,215,0.52)"
+                      className="cc-bubble-5 keep-motion"
+                    />
+                    <circle
+                      cx="136"
+                      cy="78"
+                      r="2.1"
+                      fill="rgba(250,240,215,0.56)"
+                      className="cc-bubble-6 keep-motion"
+                    />
+                  </>
+                )}
+              </g>
             </g>
 
             {/* Glass reflection highlight */}

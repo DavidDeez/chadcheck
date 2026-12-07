@@ -226,6 +226,138 @@ textarea:disabled {
 }
 
 /* ------------------------------------------------------------------
+   Perpetually Moving, Sloshing & Bubbling Liquid Rating Orb
+------------------------------------------------------------------- */
+@keyframes cc-wave-flow-front {
+  0% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-80px, -2.5px, 0);
+  }
+  100% {
+    transform: translate3d(-160px, 0px, 0);
+  }
+}
+
+@keyframes cc-wave-flow-back {
+  0% {
+    transform: translate3d(-160px, 1.5px, 0);
+  }
+  50% {
+    transform: translate3d(-80px, -2px, 0);
+  }
+  100% {
+    transform: translate3d(0px, 1.5px, 0);
+  }
+}
+
+@keyframes cc-liquid-slosh {
+  0%, 100% {
+    transform: rotate(-1.8deg) translate3d(0, 0px, 0);
+  }
+  25% {
+    transform: rotate(1.6deg) translate3d(1.5px, -2px, 0);
+  }
+  50% {
+    transform: rotate(-1.4deg) translate3d(-1.5px, 1.5px, 0);
+  }
+  75% {
+    transform: rotate(1.9deg) translate3d(1px, -1.5px, 0);
+  }
+}
+
+@keyframes cc-bubble-rise-a {
+  0% {
+    transform: translate3d(0, 42px, 0) scale(0.55);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  60% {
+    transform: translate3d(5px, 8px, 0) scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-4px, -26px, 0) scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes cc-bubble-rise-b {
+  0% {
+    transform: translate3d(0, 50px, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.68;
+  }
+  55% {
+    transform: translate3d(-6px, 14px, 0) scale(0.95);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(4px, -22px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes cc-orb-halo-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.cc-wave-front {
+  animation: cc-wave-flow-front 3.4s linear infinite;
+  will-change: transform;
+}
+
+.cc-wave-back {
+  animation: cc-wave-flow-back 4.6s linear infinite;
+  will-change: transform;
+}
+
+.cc-liquid-slosh {
+  transform-origin: 100px 100px;
+  animation: cc-liquid-slosh 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.cc-bubble-1 {
+  animation: cc-bubble-rise-a 2.5s ease-in infinite;
+}
+
+.cc-bubble-2 {
+  animation: cc-bubble-rise-b 3.1s ease-in infinite 0.55s;
+}
+
+.cc-bubble-3 {
+  animation: cc-bubble-rise-a 2.9s ease-in infinite 1.1s;
+}
+
+.cc-bubble-4 {
+  animation: cc-bubble-rise-b 2.3s ease-in infinite 1.65s;
+}
+
+.cc-bubble-5 {
+  animation: cc-bubble-rise-a 3.4s ease-in infinite 0.9s;
+}
+
+.cc-bubble-6 {
+  animation: cc-bubble-rise-b 2.7s ease-in infinite 2.1s;
+}
+
+.cc-orb-shimmer {
+  transform-origin: 100px 100px;
+  animation: cc-orb-halo-spin 14s linear infinite;
+}
+
+/* ------------------------------------------------------------------
    Continuous Flowing Multi-Brown Accent Line (Mobile Base Bar)
 ------------------------------------------------------------------- */
 @keyframes cc-brown-ribbon-flow {

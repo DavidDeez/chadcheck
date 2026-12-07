@@ -53,7 +53,7 @@ function drawRing(
 }
 
 /**
- * Renders a crisp, Google Fit-inspired 1080x1350 shareable result card onto an HTML5 Canvas
+ * Renders a crisp 1080x1350 Kiln Espresso Brown shareable result card onto an HTML5 Canvas
  * and returns a PNG data URL (zero external services, zero DOM screenshot glitches).
  */
 export function renderShareableCardDataUrl(params: {
@@ -63,6 +63,7 @@ export function renderShareableCardDataUrl(params: {
   summary: OverallScoreSummary;
 }): string {
   const { profile, facialScan, physiqueScan, summary } = params;
+  const isFemale = profile?.gender === "female";
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement("canvas");
@@ -71,39 +72,45 @@ export function renderShareableCardDataUrl(params: {
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
-  // Sleek Obsidian Dark Mode background gradient
+  // Rich Kiln Espresso Brown background
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, "#0B0F17");
-  bgGrad.addColorStop(0.5, "#0F1626");
-  bgGrad.addColorStop(1, "#0B1120");
+  bgGrad.addColorStop(0, "#1B120D");
+  bgGrad.addColorStop(0.55, "#211610");
+  bgGrad.addColorStop(1, "#160E0A");
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle decorative luminous dark-mode blobs
-  const blob1 = ctx.createRadialGradient(160, 120, 10, 160, 120, 340);
-  blob1.addColorStop(0, "rgba(96, 165, 250, 0.2)");
-  blob1.addColorStop(1, "rgba(96, 165, 250, 0)");
-  ctx.fillStyle = blob1;
+  // Top Kiln thermal accent strip
+  const topBar = ctx.createLinearGradient(0, 0, W, 0);
+  topBar.addColorStop(0, "#462617");
+  topBar.addColorStop(0.35, "#B4593E");
+  topBar.addColorStop(0.65, "#E88C34");
+  topBar.addColorStop(1, "#F6D992");
+  ctx.fillStyle = topBar;
+  ctx.fillRect(0, 0, W, 8);
+
+  // Subtle warm kiln ember glow behind hero rings
+  const emberGlow = ctx.createRadialGradient(310, 444, 20, 310, 444, 340);
+  emberGlow.addColorStop(0, "rgba(232, 140, 52, 0.14)");
+  emberGlow.addColorStop(1, "rgba(232, 140, 52, 0)");
+  ctx.fillStyle = emberGlow;
   ctx.fillRect(0, 0, W, H);
 
-  const blob2 = ctx.createRadialGradient(930, 1180, 10, 930, 1180, 380);
-  blob2.addColorStop(0, "rgba(168, 85, 247, 0.2)");
-  blob2.addColorStop(1, "rgba(168, 85, 247, 0)");
-  ctx.fillStyle = blob2;
-  ctx.fillRect(0, 0, W, H);
-
-  // Brand Header with Sharp Jawline Geometric Emblem
-  const logoGrad = ctx.createLinearGradient(72, 68, 124, 120);
-  logoGrad.addColorStop(0, "#1A73E8");
-  logoGrad.addColorStop(0.55, "#4285F4");
-  logoGrad.addColorStop(1, "#8E24AA");
+  // Brand Header with Espresso Brown Sharp Jawline Geometric Emblem
+  const logoGrad = ctx.createLinearGradient(72, 68, 128, 124);
+  logoGrad.addColorStop(0, "#6B3E26");
+  logoGrad.addColorStop(0.55, "#462617");
+  logoGrad.addColorStop(1, "#26140C");
   ctx.fillStyle = logoGrad;
+  ctx.strokeStyle = "rgba(140, 90, 60, 0.55)";
+  ctx.lineWidth = 2;
   drawRoundRect(ctx, 72, 68, 56, 56, 16);
   ctx.fill();
+  ctx.stroke();
 
-  // Sharp chiseled jawline contour inside emblem
+  // Sharp chiseled jawline contour inside emblem (warm cream)
   ctx.save();
-  ctx.strokeStyle = "#FFFFFF";
+  ctx.strokeStyle = "#FAF0D7";
   ctx.lineWidth = 3.8;
   ctx.lineCap = "square";
   ctx.lineJoin = "miter";
@@ -116,26 +123,30 @@ export function renderShareableCardDataUrl(params: {
   ctx.lineTo(116, 86);
   ctx.stroke();
 
-  // Jaw corner & chin CV dots
-  ctx.fillStyle = "#34A853";
+  // Jaw corner & chin ember/gold nodes
+  ctx.fillStyle = "#E88C34";
   ctx.beginPath();
   ctx.arc(87, 102, 2.5, 0, Math.PI * 2);
   ctx.arc(113, 102, 2.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#FBBC04";
+  ctx.fillStyle = "#F4BE62";
   ctx.beginPath();
   ctx.arc(100, 113, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   ctx.textAlign = "left";
-  ctx.fillStyle = "#F3F6FC";
-  ctx.font = "bold 36px system-ui, -apple-system, sans-serif";
-  ctx.fillText("ChadCheck", 146, 103);
+  ctx.fillStyle = "#FAF0D7";
+  ctx.font = '500 38px "Boska", Georgia, serif';
+  ctx.fillText("ChadCheck", 146, 104);
 
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Aesthetic & Physique Snapshot", 146, 134);
+  ctx.fillStyle = "#B8A594";
+  ctx.font = '500 20px "Geist", system-ui, sans-serif';
+  ctx.fillText(
+    `${isFemale ? "Female" : "Male"} Aesthetic & Physique Snapshot`,
+    146,
+    134
+  );
 
   // Date pill top right
   const dateText = new Date().toLocaleDateString(undefined, {
@@ -143,109 +154,125 @@ export function renderShareableCardDataUrl(params: {
     day: "numeric",
     year: "numeric",
   });
-  ctx.fillStyle = "#121826";
-  ctx.strokeStyle = "#232E44";
+  ctx.fillStyle = "#261912";
+  ctx.strokeStyle = "rgba(250, 240, 215, 0.14)";
   ctx.lineWidth = 2;
   drawRoundRect(ctx, W - 310, 74, 238, 52, 26);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#D8C7B4";
+  ctx.font = '500 20px "Geist", system-ui, sans-serif';
   ctx.textAlign = "center";
   ctx.fillText(dateText, W - 191, 107);
 
-  // Main Hero Dark Card
-  ctx.fillStyle = "#121826";
-  ctx.strokeStyle = "#232E44";
+  // Main Hero Smoked Espresso Card
+  ctx.fillStyle = "#261912";
+  ctx.strokeStyle = "rgba(250, 240, 215, 0.14)";
   ctx.lineWidth = 2;
-  drawRoundRect(ctx, 72, 184, W - 144, 520, 36);
+  drawRoundRect(ctx, 72, 178, W - 144, 536, 32);
   ctx.fill();
   ctx.stroke();
 
-  // Concentric Rings (Dark tracks + Luminous rings)
-  const cx = 310;
-  const cy = 444;
-  drawRing(ctx, cx, cy, 178, 22, summary.overallScore / 100, "#C084FC", "#261E3B");
+  // Concentric Kiln Thermal Rings
+  const cx = 304;
+  const cy = 426;
+  drawRing(ctx, cx, cy, 174, 22, summary.overallScore / 100, "#E88C34", "#36251C");
   drawRing(
     ctx,
     cx,
     cy,
-    144,
+    140,
     18,
     (summary.facialComposite ?? 0) / 100,
-    "#60A5FA",
-    "#1D2A44"
+    "#F4C97A",
+    "#33241B"
   );
   drawRing(
     ctx,
     cx,
     cy,
-    114,
+    110,
     18,
     (summary.physiqueComposite ?? 0) / 100,
-    "#34D399",
-    "#16302B"
+    "#7EC297",
+    "#262E27"
   );
   drawRing(
     ctx,
     cx,
     cy,
-    84,
+    80,
     16,
     (summary.postureComposite ?? 0) / 100,
-    "#FB923C",
-    "#332219"
+    "#E39B6B",
+    "#33231B"
   );
 
-  // Center 2-Decimal Score inside rings
+  // Center 2-Decimal Score inside rings (Boska editorial numeral)
   ctx.textAlign = "center";
-  ctx.fillStyle = "#F3F6FC";
-  ctx.font = "bold 54px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#FAF0D7";
+  ctx.font = '500 56px "Boska", Georgia, serif';
   ctx.fillText(summary.overallScore.toFixed(2), cx, cy + 14);
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#B8A594";
+  ctx.font = '500 18px "Geist", system-ui, sans-serif';
   ctx.fillText("/ 100.00", cx, cy + 44);
 
-  // Right side of hero card: Name, 10-Tier Badge, Mathematical Potential, Category Legend
-  const rx = 540;
+  // Right side of hero card: Name, 10-Tier Badge, Potential, Vision AI & Category Legend
+  const rx = 532;
   ctx.textAlign = "left";
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "600 21px system-ui, -apple-system, sans-serif";
-  ctx.fillText(
-    `${profile?.displayName || "Profile"} · Segment ${summary.tierIndex + 1}/10`,
-    rx,
-    256
-  );
+  ctx.fillStyle = "#B8A594";
+  ctx.font = '500 20px "Geist", system-ui, sans-serif';
+  const profileMeta = [
+    profile?.displayName || "Profile",
+    `Segment ${summary.tierIndex + 1}/10`,
+    profile?.heightCm ? `${profile.heightCm} cm` : null,
+  ]
+    .filter(Boolean)
+    .join("   |   ");
+  ctx.fillText(profileMeta, rx, 240);
 
-  // Current Tier pill
-  ctx.fillStyle = "rgba(192, 132, 252, 0.16)";
-  drawRoundRect(ctx, rx, 272, 424, 58, 29);
+  // Current Tier pill (Kiln thermal fill)
+  ctx.fillStyle = "rgba(232, 140, 52, 0.16)";
+  ctx.strokeStyle = "rgba(232, 140, 52, 0.42)";
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, rx, 258, 434, 58, 29);
   ctx.fill();
-  ctx.fillStyle = summary.tierColor || "#D8B4FE";
-  ctx.font = "bold 26px system-ui, -apple-system, sans-serif";
-  ctx.fillText(summary.tier, rx + 24, 310);
+  ctx.stroke();
+  ctx.fillStyle = "#FAF0D7";
+  ctx.font = '600 25px "Geist", system-ui, sans-serif';
+  ctx.fillText(summary.tier, rx + 24, 296);
 
-  // Potential pill
-  ctx.fillStyle = "rgba(52, 211, 153, 0.14)";
-  drawRoundRect(ctx, rx, 344, 424, 52, 26);
+  // Potential pill (Kiln Sage)
+  ctx.fillStyle = "rgba(126, 194, 151, 0.14)";
+  ctx.strokeStyle = "rgba(126, 194, 151, 0.36)";
+  drawRoundRect(ctx, rx, 330, 434, 50, 25);
   ctx.fill();
-  ctx.fillStyle = "#5EEAD4";
-  ctx.font = "bold 21px system-ui, -apple-system, sans-serif";
+  ctx.stroke();
+  ctx.fillStyle = "#8ED4A8";
+  ctx.font = '600 20px "Geist", system-ui, sans-serif';
   ctx.fillText(
-    `Potential: ${summary.potentialScore.toFixed(2)} · ${summary.potentialTier}`,
+    `Potential ${summary.potentialScore.toFixed(2)}  (${summary.potentialTier})`,
     rx + 22,
-    378
+    362
   );
 
-  if (profile?.heightCm) {
-    ctx.fillStyle = "#94A3B8";
-    ctx.font = "500 20px system-ui, -apple-system, sans-serif";
+  // Optional Hybrid Vision AI badge
+  const visionScore =
+    facialScan?.visionReview?.visualScore ??
+    physiqueScan?.visionReview?.visualScore ??
+    null;
+  if (visionScore !== null) {
+    ctx.fillStyle = "rgba(244, 201, 122, 0.12)";
+    ctx.strokeStyle = "rgba(244, 201, 122, 0.32)";
+    drawRoundRect(ctx, rx, 392, 434, 42, 21);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#F4C97A";
+    ctx.font = '500 18px "Geist", system-ui, sans-serif';
     ctx.fillText(
-      `Height: ${profile.heightCm} cm${
-        profile.weightKg ? ` · ${profile.weightKg} kg` : ""
-      }`,
-      rx,
-      432
+      `Hybrid Vision AI Score: ${visionScore.toFixed(2)} / 100`,
+      rx + 22,
+      419
     );
   }
 
@@ -256,7 +283,7 @@ export function renderShareableCardDataUrl(params: {
         summary.facialComposite !== null
           ? `${summary.facialComposite.toFixed(2)}/100`
           : "—",
-      color: "#60A5FA",
+      color: "#F4C97A",
     },
     {
       label: "Physique",
@@ -264,7 +291,7 @@ export function renderShareableCardDataUrl(params: {
         summary.physiqueComposite !== null
           ? `${summary.physiqueComposite.toFixed(2)}/100`
           : "—",
-      color: "#34D399",
+      color: "#7EC297",
     },
     {
       label: "Posture",
@@ -272,99 +299,144 @@ export function renderShareableCardDataUrl(params: {
         summary.postureComposite !== null
           ? `${summary.postureComposite.toFixed(2)}/100`
           : "—",
-      color: "#FB923C",
+      color: "#E39B6B",
     },
   ];
 
+  const legendStartY = visionScore !== null ? 478 : 444;
   legend.forEach((item, idx) => {
-    const ly = 486 + idx * 62;
+    const ly = legendStartY + idx * 54;
     ctx.fillStyle = item.color;
     ctx.beginPath();
-    ctx.arc(rx + 12, ly - 8, 9, 0, Math.PI * 2);
+    ctx.arc(rx + 10, ly - 7, 7.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#F3F6FC";
-    ctx.font = "600 23px system-ui, -apple-system, sans-serif";
-    ctx.fillText(item.label, rx + 34, ly);
+    ctx.fillStyle = "#FAF0D7";
+    ctx.font = '500 22px "Geist", system-ui, sans-serif';
+    ctx.fillText(item.label, rx + 30, ly);
 
-    ctx.fillStyle = item.color;
-    ctx.font = "bold 23px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#D8C7B4";
+    ctx.font = '600 22px "Geist", system-ui, sans-serif';
     ctx.textAlign = "right";
-    ctx.fillText(item.val, W - 116, ly);
+    ctx.fillText(item.val, W - 114, ly);
     ctx.textAlign = "left";
   });
 
-  // Lower 2x2 Key Highlights Grid
+  // 10-Segment Kiln Thermal Scale Strip inside bottom of Hero Card
+  const stripX = 112;
+  const stripY = 648;
+  const stripGap = 8;
+  const segW = (W - 224 - stripGap * 9) / 10;
+  summary.segments.forEach((seg, i) => {
+    const sx = stripX + i * (segW + stripGap);
+    const isCurrent = i === summary.tierIndex;
+    ctx.fillStyle = seg.color;
+    ctx.globalAlpha = isCurrent ? 1 : 0.35;
+    drawRoundRect(ctx, sx, isCurrent ? stripY - 4 : stripY, segW, isCurrent ? 20 : 12, 6);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  // Lower 2x2 Key Highlights Grid (Gender-Calibrated)
+  const thirdCard = isFemale
+    ? {
+        title: "Hourglass Index",
+        value:
+          physiqueScan?.metrics.find((m) => m.id === "v_taper_visual")
+            ?.displayValue ?? "—",
+        sub: "Silhouette Balance",
+        accent: "#7EC297",
+      }
+    : {
+        title: "V-Taper Index",
+        value:
+          physiqueScan?.metrics.find((m) => m.id === "v_taper_visual")
+            ?.displayValue ?? "—",
+        sub: "Upper-Body Taper",
+        accent: "#7EC297",
+      };
+
+  const fourthCard =
+    isFemale &&
+    physiqueScan?.heightNormalizedMetrics.find(
+      (m) => m.id === "manual_waist_to_hip"
+    )
+      ? {
+          title: "Waist-to-Hip",
+          value:
+            physiqueScan.heightNormalizedMetrics.find(
+              (m) => m.id === "manual_waist_to_hip"
+            )?.displayValue ?? "—",
+          sub: "Ideal 0.66 – 0.73",
+          accent: "#E39B6B",
+        }
+      : {
+          title: "Posture Score",
+          value: physiqueScan
+            ? `${physiqueScan.scores.posture.toFixed(2)} / 100`
+            : "—",
+          sub: "Alignment & Poise",
+          accent: "#E39B6B",
+        };
+
   const highlights = [
     {
       title: "Facial Symmetry",
       value:
-        facialScan?.metrics.find((m) => m.id === "facial_symmetry")?.displayValue ?? "—",
-      sub: "Facial Balance",
-      accent: "#60A5FA",
-      tint: "rgba(96, 165, 250, 0.16)",
+        facialScan?.metrics.find((m) => m.id === "facial_symmetry")
+          ?.displayValue ?? "—",
+      sub: "Left-to-Right Balance",
+      accent: "#F4C97A",
     },
     {
       title: "Facial fWHR",
-      value: facialScan?.metrics.find((m) => m.id === "fwhr")?.displayValue ?? "—",
-      sub: "Width-to-Height",
-      accent: "#60A5FA",
-      tint: "rgba(96, 165, 250, 0.16)",
-    },
-    {
-      title: "V-Taper Index",
       value:
-        physiqueScan?.metrics.find((m) => m.id === "v_taper_visual")?.displayValue ?? "—",
-      sub: "Upper-Body Taper",
-      accent: "#34D399",
-      tint: "rgba(52, 211, 153, 0.16)",
+        facialScan?.metrics.find((m) => m.id === "fwhr")?.displayValue ?? "—",
+      sub: "Width-to-Height Ratio",
+      accent: "#E88C34",
     },
-    {
-      title: "Posture Score",
-      value: physiqueScan ? `${physiqueScan.scores.posture.toFixed(2)} / 100` : "—",
-      sub: "Alignment",
-      accent: "#FB923C",
-      tint: "rgba(251, 146, 60, 0.16)",
-    },
+    thirdCard,
+    fourthCard,
   ];
 
   const boxW = (W - 144 - 28) / 2;
-  const boxH = 210;
+  const boxH = 212;
   highlights.forEach((h, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const bx = 72 + col * (boxW + 28);
-    const by = 740 + row * (boxH + 28);
+    const by = 746 + row * (boxH + 28);
 
-    ctx.fillStyle = "#121826";
-    ctx.strokeStyle = "#232E44";
+    ctx.fillStyle = "#261912";
+    ctx.strokeStyle = "rgba(250, 240, 215, 0.14)";
     ctx.lineWidth = 2;
-    drawRoundRect(ctx, bx, by, boxW, boxH, 28);
+    drawRoundRect(ctx, bx, by, boxW, boxH, 26);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = h.tint;
-    drawRoundRect(ctx, bx + 28, by + 26, 220, 38, 19);
+    // Short thermal accent bar
+    ctx.fillStyle = h.accent;
+    drawRoundRect(ctx, bx + 28, by + 28, 44, 6, 3);
     ctx.fill();
 
-    ctx.fillStyle = h.accent;
-    ctx.font = "bold 19px system-ui, -apple-system, sans-serif";
-    ctx.fillText(h.title.toUpperCase(), bx + 44, by + 51);
+    ctx.fillStyle = "#D8C7B4";
+    ctx.font = '500 20px "Geist", system-ui, sans-serif';
+    ctx.fillText(h.title, bx + 28, by + 64);
 
-    ctx.fillStyle = "#F3F6FC";
-    ctx.font = "bold 50px system-ui, -apple-system, sans-serif";
-    ctx.fillText(h.value, bx + 28, by + 132);
+    ctx.fillStyle = "#FAF0D7";
+    ctx.font = '500 50px "Boska", Georgia, serif';
+    ctx.fillText(h.value, bx + 28, by + 138);
 
-    ctx.fillStyle = "#94A3B8";
-    ctx.font = "500 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(h.sub, bx + 28, by + 174);
+    ctx.fillStyle = "#B8A594";
+    ctx.font = '500 19px "Geist", system-ui, sans-serif';
+    ctx.fillText(h.sub, bx + 28, by + 178);
   });
 
   // Footer
-  ctx.fillStyle = "#64748B";
-  ctx.font = "500 19px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#9C8977";
+  ctx.font = '500 19px "Geist", system-ui, sans-serif';
   ctx.textAlign = "center";
-  ctx.fillText("ChadCheck · Aesthetic & Physique Profile", W / 2, H - 54);
+  ctx.fillText("ChadCheck  |  Aesthetic & Physique Profile", W / 2, H - 52);
 
   return canvas.toDataURL("image/png");
 }
