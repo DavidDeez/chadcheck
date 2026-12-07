@@ -240,7 +240,7 @@ export default function FacialAnalysisPage() {
       </section>
 
       {isAdmin && (
-        <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#E8F0FE]/60 border border-[#D2E3FC] text-xs text-[#1967D2] text-justify">
+        <div className="flex items-start gap-3 p-4 rounded-well bg-paper-2 border border-rule text-xs text-[var(--heat-5)] text-justify">
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             Admin View: Showing full source tags, confidence scores, and landmark

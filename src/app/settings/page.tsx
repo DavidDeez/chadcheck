@@ -122,7 +122,7 @@ export default function SettingsPage() {
           Settings
         </h1>
         {isAdmin && (
-          <span className="px-3 py-1 rounded-full bg-[#F3E8FD] text-[#8E24AA] text-xs font-bold">
+          <span className="px-3 py-1 rounded-pill bg-paper-3 border border-rule text-[var(--heat-5)] text-xs font-semibold">
             Admin Mode
           </span>
         )}

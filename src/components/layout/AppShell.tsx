@@ -183,9 +183,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!hydrated || !session) {
     return (
-      <div className="min-h-screen bg-paper flex flex-col items-center justify-center gap-4 p-6">
-        <JawlineLogo size={54} className="rounded-well" />
-        <div className="w-7 h-7 rounded-pill border-2 border-rule border-t-accent animate-spin" />
+      <div className="min-h-screen bg-paper flex items-center justify-center p-6">
+        <JawlineLogo size={68} className="rounded-well" />
       </div>
     );
   }
@@ -255,7 +254,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {profile?.displayName ?? session.displayName}
                   </span>
                   {isAdmin && (
-                    <span className="px-1.5 py-0.5 rounded bg-paper-3 text-ink-2 text-[11px] font-medium shrink-0">
+                    <span className="px-1.5 py-0.5 rounded bg-paper-3 border border-rule text-[var(--heat-5)] text-[11px] font-medium shrink-0">
                       Admin
                     </span>
                   )}
@@ -395,7 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
               <span>{profile?.displayName ?? session.displayName}</span>
               {isAdmin && (
-                <span className="px-1.5 py-0.5 rounded bg-paper-3 text-ink-2 text-[11px] font-medium">
+                <span className="px-1.5 py-0.5 rounded bg-paper-3 border border-rule text-[var(--heat-5)] text-[11px] font-medium">
                   Admin
                 </span>
               )}

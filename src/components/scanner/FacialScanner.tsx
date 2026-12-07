@@ -1097,7 +1097,7 @@ export function FacialScanner() {
               )}
 
               {status !== "scanning" && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F8FAFC] to-[#EEF4FF]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-paper-2 text-ink">
                   {status === "error" ? (
                     <div className="max-w-sm space-y-4">
                       <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FCE8E6] text-[#EA4335] flex items-center justify-center">
