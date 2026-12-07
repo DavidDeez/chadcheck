@@ -18,6 +18,7 @@ import { MetricCard } from "@/components/ui/MetricCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CategoryPill } from "@/components/ui/Badge";
 import { VisionReviewCard } from "@/components/ui/VisionReviewCard";
+import { PlainEnglishCoachCard } from "@/components/ui/PlainEnglishCoachCard";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 
 export default function PhysiqueAnalysisPage() {
@@ -231,6 +232,15 @@ export default function PhysiqueAnalysisPage() {
           )}
         </div>
       </section>
+
+      {/* Plain-English Summary + Copyable AI Coach Super-Prompt */}
+      <PlainEnglishCoachCard
+        mode="physique"
+        physiqueScan={activeScan}
+        summary={physiqueSummary}
+        gender={profile?.gender}
+        heightCm={profile?.heightCm ?? activeScan.heightCmAtScan}
+      />
 
       {/* Upper-Body Proportions */}
       <section className="space-y-3">

@@ -18,11 +18,12 @@ import { MetricCard } from "@/components/ui/MetricCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CategoryPill } from "@/components/ui/Badge";
 import { VisionReviewCard } from "@/components/ui/VisionReviewCard";
+import { PlainEnglishCoachCard } from "@/components/ui/PlainEnglishCoachCard";
 import { FACIAL_ANGLE_SPECS } from "@/lib/cv/headPose";
 import { computeOverallSummary } from "@/lib/scoring/engine";
 
 export default function FacialAnalysisPage() {
-  const { facialScans, removeFacialScan, settings, isAdmin } = useApp();
+  const { facialScans, removeFacialScan, settings, isAdmin, profile } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const activeScan =
@@ -238,6 +239,15 @@ export default function FacialAnalysisPage() {
           </div>
         </div>
       </section>
+
+      {/* Plain-English Summary + Copyable AI Coach Super-Prompt */}
+      <PlainEnglishCoachCard
+        mode="facial"
+        facialScan={activeScan}
+        summary={facialSummary}
+        gender={profile?.gender}
+        heightCm={profile?.heightCm}
+      />
 
       {isAdmin && (
         <div className="flex items-start gap-3 p-4 rounded-well bg-paper-2 border border-rule text-xs text-[var(--heat-5)] text-justify">
