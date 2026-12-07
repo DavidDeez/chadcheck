@@ -164,6 +164,11 @@ export default function LoginPage() {
               Sign Up
             </Link>
           </p>
+          <p className="text-center text-[11px] text-muted">
+            <Link href="/legal" className="hover:underline">
+              Privacy Policy &amp; Terms of Use
+            </Link>
+          </p>
         </div>
       </div>
     </div>

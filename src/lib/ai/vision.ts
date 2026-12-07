@@ -3,6 +3,7 @@ import type {
   PhysiqueScanResult,
   VisionAIReview,
 } from "@/types";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 /**
  * Captures a compact JPEG frame in memory strictly for transient Vision AI
@@ -55,9 +56,22 @@ export async function requestVisionAnalysis(params: {
   const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    const sb = getSupabaseClient();
+    if (sb) {
+      const {
+        data: { session },
+      } = await sb.auth.getSession();
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+    }
+
     const res = await fetch("/api/vision-analyze", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(params),
       signal: controller.signal,
     });

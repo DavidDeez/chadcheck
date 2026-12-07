@@ -134,7 +134,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false);
 
   const cleanPath = pathname.replace(/\/$/, "") || "/";
-  const isAuthPage = cleanPath === "/login" || cleanPath === "/signup";
+  const isAuthPage =
+    cleanPath === "/login" || cleanPath === "/signup" || cleanPath === "/legal";
 
   // Global Cmd+K / Ctrl+K shortcut for Quick Actions modal
   useEffect(() => {

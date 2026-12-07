@@ -11,6 +11,72 @@ const DEFAULT_VISION_MODEL =
 const FALLBACK_VISION_MODEL =
   "accounts/fireworks/models/qwen4-max";
 
+const MAX_IMAGE_CHARS = 650_000; // ~480 KB base64 ceiling per image
+const MIN_INTERVAL_MS = 12_000; // 12s cooldown between Vision AI calls per user
+const MAX_DAILY_CALLS = 10; // max 10 Vision AI calls per user per 24h window
+
+// Sliding-window per-user rate limit store (per serverless instance)
+const userCallLog = new Map<string, number[]>();
+
+function checkRateLimit(bucketKey: string): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const dayAgo = now - 24 * 60 * 60 * 1000;
+  const recent = (userCallLog.get(bucketKey) ?? []).filter((ts) => ts > dayAgo);
+
+  const lastTs = recent[recent.length - 1];
+  if (lastTs && now - lastTs < MIN_INTERVAL_MS) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.ceil((MIN_INTERVAL_MS - (now - lastTs)) / 1000),
+    };
+  }
+  if (recent.length >= MAX_DAILY_CALLS) {
+    return { allowed: false, retryAfterSec: 3600 };
+  }
+  recent.push(now);
+  userCallLog.set(bucketKey, recent);
+  // Keep map bounded under high traffic
+  if (userCallLog.size > 5000) {
+    const oldestKey = userCallLog.keys().next().value;
+    if (oldestKey) userCallLog.delete(oldestKey);
+  }
+  return { allowed: true };
+}
+
+async function verifySupabaseUser(req: NextRequest): Promise<string | null> {
+  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const sbAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!sbUrl || !sbAnon) {
+    // Local dev mode without Supabase configured: identify by client IP
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
+    return `ip:${ip}`;
+  }
+
+  const authHeader = req.headers.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${sbUrl.replace(/\/+$/, "")}/auth/v1/user`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: sbAnon,
+      },
+    });
+    if (!res.ok) return null;
+    const user = (await res.json()) as { id?: string };
+    return typeof user.id === "string" && user.id ? `user:${user.id}` : null;
+  } catch {
+    return null;
+  }
+}
+
 interface VisionRequestPayload {
   mode: "facial" | "physique";
   gender?: "male" | "female";
@@ -182,6 +248,35 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // 1. Verify authenticated user (prevents unauthenticated bots from draining Fireworks credits)
+  const callerId = await verifySupabaseUser(req);
+  if (!callerId) {
+    return NextResponse.json(
+      {
+        available: false,
+        reason: "Authentication required for Vision AI analysis.",
+      },
+      { status: 401 }
+    );
+  }
+
+  // 2. Enforce per-user cooldown & daily quota
+  const limit = checkRateLimit(callerId);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        available: false,
+        reason: "Vision AI rate limit reached. Please try again shortly.",
+      },
+      {
+        status: 429,
+        headers: limit.retryAfterSec
+          ? { "Retry-After": String(limit.retryAfterSec) }
+          : undefined,
+      }
+    );
+  }
+
   let body: VisionRequestPayload;
   try {
     body = (await req.json()) as VisionRequestPayload;
@@ -199,7 +294,8 @@ export async function POST(req: NextRequest) {
       (img) =>
         img &&
         typeof img.dataUrl === "string" &&
-        img.dataUrl.startsWith("data:image/")
+        img.dataUrl.startsWith("data:image/") &&
+        img.dataUrl.length <= MAX_IMAGE_CHARS
     )
     .slice(0, 3);
 

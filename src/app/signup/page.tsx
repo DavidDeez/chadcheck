@@ -333,6 +333,13 @@ export default function SignUpPage() {
               Log In
             </Link>
           </p>
+          <p className="text-center text-[11px] text-muted">
+            By signing up you agree to our{" "}
+            <Link href="/legal" className="text-ink hover:underline">
+              Privacy Policy &amp; Terms of Use
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </div>
