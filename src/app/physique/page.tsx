@@ -165,26 +165,26 @@ export default function PhysiqueAnalysisPage() {
             {
               label: "Physique",
               val: activeScan.scores.physiquePresentation,
-              color: "#34A853",
-              track: "#E6F4EA",
+              color: "var(--color-success)",
+              track: "var(--color-paper-3)",
             },
             {
               label: isFemale ? "Hourglass" : "V-Taper",
               val: activeScan.scores.vTaper,
-              color: "#1E8E3E",
-              track: "#E6F4EA",
+              color: "var(--color-accent)",
+              track: "var(--color-paper-3)",
             },
             {
               label: "Posture",
               val: activeScan.scores.posture,
-              color: "#F97316",
-              track: "#FEF3E6",
+              color: "var(--heat-5)",
+              track: "var(--color-paper-3)",
             },
             {
               label: "Symmetry",
               val: activeScan.scores.upperBodySymmetry,
-              color: "#4285F4",
-              track: "#E8F0FE",
+              color: "var(--heat-4)",
+              track: "var(--color-paper-3)",
             },
           ].map((ring) => (
             <div key={ring.label} className="flex flex-col items-center text-center">

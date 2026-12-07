@@ -11,8 +11,7 @@ interface TierScaleProps {
 
 /**
  * 10-Segment Subjective Aesthetic Tier Scale Visualizer.
- * Displays all 10 segments (Untapped Baseline -> True Adam), highlighting
- * both the user's Current Segment and their Mathematically Projected Potential Segment.
+ * Uses Kiln's thermal heat progression (ash -> oxblood -> ember -> amber -> white heat).
  */
 export function TierScale({ summary, compact = false }: TierScaleProps) {
   const hasScore = summary.hasFacial || summary.hasPhysique;
@@ -22,31 +21,26 @@ export function TierScale({ summary, compact = false }: TierScaleProps) {
       {/* Header row showing Current vs Potential */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-[#202124]">
+          <span className="font-medium text-ink">
             10-Segment Aesthetic Scale
           </span>
           {hasScore && (
-            <span className="text-[#70757A]">
-              (Segment {summary.tierIndex + 1}/10)
+            <span className="text-muted tabular-nums">
+              Segment {summary.tierIndex + 1}/10
             </span>
           )}
         </div>
 
         {hasScore && (
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[11px]"
-              style={{
-                backgroundColor: summary.segments[summary.tierIndex]?.softBg,
-                color: summary.tierColor,
-              }}
-            >
-              Now: {summary.overallScore.toFixed(2)} ({summary.tier})
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-paper-3 border border-rule text-ink font-medium text-[11px] tabular-nums">
+              Now {summary.overallScore.toFixed(2)} ({summary.tier})
             </span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#70757A]" />
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E6F4EA] text-[#137333] font-bold text-[11px]">
+            <ArrowRight className="w-3.5 h-3.5 text-muted" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-paper border border-rule text-success font-medium text-[11px] tabular-nums">
               <TrendingUp className="w-3 h-3" />
-              Potential: {summary.potentialScore.toFixed(2)} ({summary.potentialTier})
+              Potential {summary.potentialScore.toFixed(2)} (
+              {summary.potentialTier})
             </span>
           </div>
         )}
@@ -68,59 +62,56 @@ export function TierScale({ summary, compact = false }: TierScaleProps) {
           return (
             <div
               key={seg.tier}
-              className={`relative rounded-xl p-2 border text-center transition-all ${
+              className={`relative rounded-xl p-2 border text-center transition-colors ${
                 isCurrent
-                  ? "ring-2 ring-offset-1 shadow-xs scale-[1.02]"
+                  ? "bg-paper-3 border-accent"
                   : isPotential
-                    ? "border-dashed border-2 border-[#34A853] bg-[#E6F4EA]/50"
+                    ? "border-dashed border-success bg-paper-2"
                     : isInUpsideRange
-                      ? "bg-[#E6F4EA]/25 border-[#CEEAD6]"
-                      : "bg-[#F8FAFC] border-[#E8EAED] opacity-80"
+                      ? "bg-paper-2 border-rule"
+                      : "bg-paper border-rule opacity-85"
               }`}
               style={
                 isCurrent
                   ? {
                       backgroundColor: seg.softBg,
                       borderColor: seg.color,
-                      // @ts-expect-error Tailwind CSS ring color variable
-                      "--tw-ring-color": seg.color,
                     }
                   : undefined
               }
             >
-              {/* Color bar header */}
+              {/* Kiln thermal heat bar header */}
               <div
-                className="h-1.5 w-full rounded-full mb-1.5"
+                className="h-1.5 w-full rounded-pill mb-1.5"
                 style={{ backgroundColor: seg.color }}
               />
 
               <div
-                className={`font-bold leading-tight truncate ${
+                className={`font-medium leading-tight truncate text-ink ${
                   compact ? "text-[10px]" : "text-[11px]"
                 }`}
-                style={{ color: isCurrent ? seg.color : "#E2E8F0" }}
                 title={`${seg.tier} (${seg.minScore.toFixed(0)}–${seg.maxScore.toFixed(2)})`}
               >
                 {seg.shortLabel}
               </div>
 
-              <div className="text-[9px] text-[#70757A] mt-0.5 tabular-nums">
+              <div className="text-[10px] text-muted mt-0.5 tabular-nums">
                 {seg.minScore.toFixed(0)}+
               </div>
 
               {isCurrent && (
                 <div
-                  className="mt-1 inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white leading-none"
+                  className="mt-1 inline-block px-1.5 py-0.5 rounded-pill text-[9px] font-semibold text-accent-ink leading-none"
                   style={{ backgroundColor: seg.color }}
                 >
-                  YOU
+                  You
                 </div>
               )}
 
               {isPotential && (
-                <div className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#34A853] text-white leading-none">
+                <div className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-pill text-[9px] font-semibold bg-success text-accent-ink leading-none">
                   <Sparkles className="w-2.5 h-2.5" />
-                  MAX
+                  Max
                 </div>
               )}
             </div>

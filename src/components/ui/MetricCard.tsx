@@ -7,10 +7,26 @@ import { ConfidenceBadge, SourceBadge } from "./Badge";
 import { useApp } from "@/context/AppContext";
 
 const ACCENT_BY_CATEGORY = {
-  facial: { bar: "#4285F4", soft: "#E8F0FE", text: "#1A73E8" },
-  physique: { bar: "#34A853", soft: "#E6F4EA", text: "#1E8E3E" },
-  posture: { bar: "#F97316", soft: "#FEF3E6", text: "#D95D0B" },
-  overall: { bar: "#8E24AA", soft: "#F3E8FD", text: "#8E24AA" },
+  facial: {
+    bar: "var(--heat-4)",
+    soft: "color-mix(in oklab, var(--heat-4) 18%, transparent)",
+    text: "var(--color-ink)",
+  },
+  physique: {
+    bar: "var(--color-success)",
+    soft: "color-mix(in oklab, var(--color-success) 18%, transparent)",
+    text: "var(--color-success)",
+  },
+  posture: {
+    bar: "var(--heat-5)",
+    soft: "color-mix(in oklab, var(--heat-5) 18%, transparent)",
+    text: "var(--color-ink-2)",
+  },
+  overall: {
+    bar: "var(--color-accent)",
+    soft: "color-mix(in oklab, var(--color-accent) 18%, transparent)",
+    text: "var(--color-ink)",
+  },
 };
 
 interface MetricCardProps {

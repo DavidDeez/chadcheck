@@ -161,26 +161,26 @@ export default function FacialAnalysisPage() {
             {
               label: "Aesthetics",
               val: activeScan.scores.facialAesthetics,
-              color: "#4285F4",
-              track: "#E8F0FE",
+              color: "var(--color-accent)",
+              track: "var(--color-paper-3)",
             },
             {
               label: "Harmony",
               val: activeScan.scores.facialHarmony,
-              color: "#1A73E8",
-              track: "#E8F0FE",
+              color: "var(--heat-4)",
+              track: "var(--color-paper-3)",
             },
             {
               label: "Symmetry",
               val: activeScan.scores.facialSymmetry,
-              color: "#34A853",
-              track: "#E6F4EA",
+              color: "var(--color-success)",
+              track: "var(--color-paper-3)",
             },
             {
               label: "Presentation",
               val: activeScan.scores.groomingPresentation,
-              color: "#8E24AA",
-              track: "#F3E8FD",
+              color: "var(--heat-5)",
+              track: "var(--color-paper-3)",
             },
           ].map((ring) => (
             <div key={ring.label} className="flex flex-col items-center text-center">

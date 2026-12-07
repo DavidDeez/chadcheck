@@ -177,20 +177,22 @@ export default function ProgressTrackingPage() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={facialHistory} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F3F4" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#70757A" }} />
-                  <YAxis domain={[35, 100]} tick={{ fontSize: 11, fill: "#70757A" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-rule)" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--color-muted)" }} />
+                  <YAxis domain={[35, 100]} tick={{ fontSize: 11, fill: "var(--color-muted)" }} />
                   <Tooltip
                     contentStyle={{
                       borderRadius: "14px",
-                      border: "1px solid #E8EAED",
+                      backgroundColor: "var(--color-paper-2)",
+                      border: "1px solid var(--color-rule)",
+                      color: "var(--color-ink)",
                       fontSize: "12px",
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Line type="monotone" dataKey="aesthetics" name="Aesthetics" stroke="#4285F4" strokeWidth={3} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="harmony" name="Harmony" stroke="#8E24AA" strokeWidth={2.5} dot={{ r: 3.5 }} />
-                  <Line type="monotone" dataKey="symmetry" name="Symmetry" stroke="#34A853" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                  <Line type="monotone" dataKey="aesthetics" name="Aesthetics" stroke="var(--color-accent)" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                  <Line type="monotone" dataKey="harmony" name="Harmony" stroke="var(--heat-5)" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="symmetry" name="Symmetry" stroke="var(--color-success)" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -215,20 +217,22 @@ export default function ProgressTrackingPage() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={physiqueHistory} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F3F4" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#70757A" }} />
-                  <YAxis domain={[35, 100]} tick={{ fontSize: 11, fill: "#70757A" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-rule)" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--color-muted)" }} />
+                  <YAxis domain={[35, 100]} tick={{ fontSize: 11, fill: "var(--color-muted)" }} />
                   <Tooltip
                     contentStyle={{
                       borderRadius: "14px",
-                      border: "1px solid #E8EAED",
+                      backgroundColor: "var(--color-paper-2)",
+                      border: "1px solid var(--color-rule)",
+                      color: "var(--color-ink)",
                       fontSize: "12px",
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Line type="monotone" dataKey="physique" name="Physique" stroke="#34A853" strokeWidth={3} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="vTaper" name="V-Taper" stroke="#1E8E3E" strokeWidth={2.5} dot={{ r: 3.5 }} />
-                  <Line type="monotone" dataKey="posture" name="Posture" stroke="#F97316" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                  <Line type="monotone" dataKey="physique" name="Physique" stroke="var(--color-success)" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                  <Line type="monotone" dataKey="vTaper" name="Silhouette" stroke="var(--color-accent)" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="posture" name="Posture" stroke="var(--heat-5)" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
